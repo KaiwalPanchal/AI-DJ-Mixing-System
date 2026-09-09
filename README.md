@@ -29,14 +29,14 @@ Describe what you want in plain English, and the system handles everything:
 
 The system will:
 
-1. **Select** matching songs from your `./songs/` folder using OpenAI GPT-4o
+1. **Select** matching songs from your `./data/songs/` folder using OpenAI GPT-4o
 2. **Analyze** each track with librosa (BPM, energy, key, phrase boundaries)
 3. **Detect** 3 transition candidates per song using GPT-4o + energy curve analysis
 4. **Score** each transition point using intelligent multi-factor algorithm
 5. **Align** beats perfectly with beat-grid warping and downbeat synchronization
 6. **Sync** tempos gradually (32 micro-steps) for inaudible transitions
 7. **Mix** with professional EQ filtering and harmonic compatibility
-8. **Export** a polished `output/mix.mp3` ready to play
+8. **Export** a polished `data/output/mix.mp3` ready to play
 
 ---
 
@@ -57,7 +57,7 @@ The system will:
 | **📐 Phrase-Based Transitions**         | Snaps to 8-bar musical boundaries                                        | ✅ Fully Implemented |
 | **🎧 Genre-Specific Rules**             | Afrobeats, R&B, EDM, Hip-Hop, Dancehall adaptive mixing                  | ✅ Enhanced          |
 | **⚡ Dynamic Overlap Duration**         | 4-16 second transitions based on context                                 | ✅ Fully Implemented |
-| **💾 Intelligent Caching**              | Stores analysis results in `notes/` for instant re-runs                  | ✅ Fully Implemented |
+| **💾 Intelligent Caching**              | Stores analysis results in `research/notes/` for instant re-runs                  | ✅ Fully Implemented |
 | **🎬 OpenAI Whisper Integration**       | Fast vocal/structure detection via API                                   | ✅ Fully Implemented |
 | **📈 Automatic BPM Correction**         | Fixes 2x/0.5x detection errors in slow R&B/Afrobeats                     | ✅ Fully Implemented |
 
@@ -101,7 +101,7 @@ Our system implements **10 advanced DJ techniques**:
 | **Python**              | 3.8+    | [Download Python](https://www.python.org/downloads/)              |
 | **FFmpeg**              | Latest  | [Download FFmpeg](https://ffmpeg.org/download.html) - Add to PATH |
 | **OpenAI API Key**      | -       | Get from [platform.openai.com](https://platform.openai.com)       |
-| **Local Music Library** | -       | Place MP3 files in `./songs/` folder                              |
+| **Local Music Library** | -       | Place MP3 files in `./data/songs/` folder                              |
 
 ### System Requirements
 
@@ -197,56 +197,60 @@ AI-DJ-Mixing-System/
 │   ├── mixing_plan.json           # Professional DJ cue sheet
 │   └── mix.mp3                    # 🎧 FINAL MIX (your result!)
 │
-├── notes/                          # 💾 Cached analysis (auto-generated)
-│   ├── SongName_metadata.json     # BPM, key, energy, genre
-│   └── SongName_structure.json    # Transition points, vocals
+├── app/                             # ▶️ THE MAIN PLAYER
+│   ├── music_brain/                # 🧠 AI Music Brain package (interactive workbench engine)
+│   │   ├── knowledge_parser.py    # Parses DJ/05 - Transition Cookbook/ into TransitionRecipe objects
+│   │   ├── analyzer.py            # BPM, beatgrid, Camelot key, structure, vocal presence (librosa)
+│   │   ├── stem_service.py        # Demucs 4-stem/2-stem separation with disk caching
+│   │   ├── recipe_matcher.py      # Scores/ranks the 28 recipes for a track pair, with explanations
+│   │   ├── dsp_rack.py             # 3-band EQ, Linkwitz-Riley crossover, filter sweeps, delay, reverb, limiter
+│   │   ├── transition_renderer.py # Renders 15-30s previews and full master mixes
+│   │   ├── config.py               # Central paths, cache dirs, model settings
+│   │   └── agent_bridge.py         # CLI + Python API for coding agents (JSON in/out)
+│   │
+│   ├── ui/                         # 🖥️ Interactive web workbench
+│   │   ├── server.py               # FastAPI backend (upload, analyze, match, preview, render)
+│   │   └── static/                 # Dual-waveform DJ console frontend (Wavesurfer.js)
+│   │
+│   ├── tests/                       # ✅ pytest suite for app.music_brain / app.ui
+│   │
+│   └── legacy_pipeline/             # 📼 Original end-to-end batch pipeline
+│       ├── run_pipeline.py         # ▶️ legacy entry point
+│       ├── track_analysis_openai_approach.py  # Stage 1: Song selection
+│       ├── bpm_lookup.py           # Stage 2: BPM/metadata enrichment
+│       ├── structure_detector.py   # Stage 3: Structure analysis
+│       ├── generate_mixing_plan.py # Stage 4: Transition planning
+│       ├── mixing_engine.py        # Stage 5: Final mix generation
+│       ├── waveform_visualizer.py  # Waveform image generation
+│       └── gemini_client.py        # Shared Gemini API client
 │
-├── research_stuff/                 # 🔬 Experimental features
-│   ├── denis_chorus.py            # Chorus detection research
-│   ├── test_pychorus.py           # PyChorus experiments
-│   └── openai/                    # OpenAI prompt experiments
+├── downloader/                      # ⬇️ YouTube -> MP3 downloader
+│   └── downloader.py                # yt-dlp based 320kbps MP3 downloader
 │
-├── older_way/                      # 📜 Previous pipeline version
-│   ├── track_identification_engine.py  # Old Gemini-based approach
-│   ├── track_analysis_engine.py        # Pre-librosa analysis
-│   └── ...
+├── DJ/                               # 📚 Ground-truth DJ knowledge base (Obsidian vault)
+│   └── 05 - Transition Cookbook/   #    28 standardized transition recipes
 │
-├── run_pipeline.py                 # ▶️ MAIN ENTRY POINT
-├── track_analysis_openai_approach.py  # Stage 1: Song selection
-├── bpm_lookup.py                   # Stage 2: BPM/metadata enrichment
-├── structure_detector.py           # Stage 3: Structure analysis
-├── generate_mixing_plan.py         # Stage 4: Transition planning
-├── mixing_engine.py                # Stage 5: Final mix generation
+├── research/                        # 🔬 Experimental / superseded code (not part of the app)
+│   ├── research_stuff/             # Chorus-detection/OpenAI prompt experiments
+│   ├── older_way/                  # Previous pipeline version (pre-librosa, Gemini-based)
+│   └── notes/                      # 💾 Cached analysis (auto-generated)
 │
-├── test_improvements.py            # ✅ Test suite for 7 features
-├── requirements.txt                # 📦 Python dependencies
-├── .env                            # 🔑 API keys (create this!)
+├── data/                            # Runtime artifacts, not source (all gitignored)
+│   ├── songs/                       # Local audio files to mix
+│   ├── output/                      # Rendered mixes / mixing plans
+│   └── cache/                       # Analysis/stem/preview/sample/recording cache
 │
-├── DJ/                              # 📚 Ground-truth DJ knowledge base (Obsidian vault)
-│   └── 05 - Transition Cookbook/  #    28 standardized transition recipes
-│
-├── music_brain/                    # 🧠 AI Music Brain package (interactive workbench engine)
-│   ├── knowledge_parser.py        # Parses DJ/05 - Transition Cookbook/ into TransitionRecipe objects
-│   ├── analyzer.py                # BPM, beatgrid, Camelot key, structure, vocal presence (librosa)
-│   ├── stem_service.py            # Demucs 4-stem/2-stem separation with disk caching
-│   ├── recipe_matcher.py          # Scores/ranks the 28 recipes for a track pair, with explanations
-│   ├── dsp_rack.py                 # 3-band EQ, Linkwitz-Riley crossover, filter sweeps, delay, reverb, limiter
-│   ├── transition_renderer.py     # Renders 15-30s previews and full master mixes
-│   └── agent_bridge.py             # CLI + Python API for coding agents (JSON in/out)
-│
-├── ui/                              # 🖥️ Interactive web workbench
-│   ├── server.py                   # FastAPI backend (upload, analyze, match, preview, render)
-│   └── static/                     # Dual-waveform frontend (Wavesurfer.js)
-│
-├── tests/                           # ✅ pytest suite for music_brain/ and ui/
-└── README.md                       # 📖 This file
+├── assets/                          # Reference screenshots
+├── requirements.txt                 # 📦 Python dependencies
+├── .env                             # 🔑 API keys (create this!)
+└── README.md                        # 📖 This file
 ```
 
 ---
 
 ## 🧠 AI Music Brain: Interactive Transition Workbench
 
-Alongside the automated `run_pipeline.py` flow above, this repo also includes the **AI Music Brain** — an interactive workbench (spec: `MUSIC_BRAIN_IMPLEMENTATION_PROMPT.md`) for exploring transitions between two tracks by hand, grounded in the 28 recipes documented in `DJ/05 - Transition Cookbook/` rather than a generic crossfade.
+Alongside the automated `app/legacy_pipeline/run_pipeline.py` flow above, this repo also includes the **AI Music Brain** — an interactive workbench (spec: `MUSIC_BRAIN_IMPLEMENTATION_PROMPT.md`) for exploring transitions between two tracks by hand, grounded in the 28 recipes documented in `DJ/05 - Transition Cookbook/` rather than a generic crossfade.
 
 ### What it does
 
@@ -260,16 +264,16 @@ Alongside the automated `run_pipeline.py` flow above, this repo also includes th
 
 ```bash
 # Web workbench (dual waveforms, AI suggestions, instant preview)
-uvicorn ui.server:app --reload
+uvicorn app.ui.server:app --reload
 # then open http://127.0.0.1:8000
 
 # CLI / agent bridge (structured JSON in, structured JSON out)
-python -m music_brain.agent_bridge analyze songs/track1.mp3
-python -m music_brain.agent_bridge match songs/track1.mp3 songs/track2.mp3
-python -m music_brain.agent_bridge preview songs/track1.mp3 songs/track2.mp3 --recipe "Bass Swap"
+python -m app.music_brain.agent_bridge analyze data/songs/track1.mp3
+python -m app.music_brain.agent_bridge match data/songs/track1.mp3 data/songs/track2.mp3
+python -m app.music_brain.agent_bridge preview data/songs/track1.mp3 data/songs/track2.mp3 --recipe "Bass Swap"
 
 # Test suite
-pytest tests/
+pytest app/tests/
 ```
 
 **Notes on dependencies:**
@@ -284,10 +288,10 @@ pytest tests/
 
 #### 1. Add Your Music
 
-Place your MP3 files in the `songs/` folder:
+Place your MP3 files in the `data/songs/` folder:
 
 ```
-./songs/
+./data/songs/
 ├── Michael Jackson - Billie Jean.mp3
 ├── Tyla - Jump.mp3
 ├── Anirudh - Why This Kolaveri Di.mp3
@@ -304,7 +308,7 @@ Place your MP3 files in the `songs/` folder:
 #### 2. Run the Pipeline
 
 ```bash
-python run_pipeline.py
+python app/legacy_pipeline/run_pipeline.py
 ```
 
 The system will prompt you:
@@ -323,7 +327,7 @@ Enter your DJ mix request: Create a 5-song mix with upbeat energy
 
 #### Customize the Prompt in Code
 
-Edit `run_pipeline.py` (line ~70):
+Edit `app/legacy_pipeline/run_pipeline.py` (line ~70):
 
 ```python
 user_input = (
@@ -366,12 +370,12 @@ graph LR
 
 **What it does:**
 
-- Scans your `./songs/` folder
+- Scans your `./data/songs/` folder
 - Uses OpenAI GPT-4o to understand your natural language prompt
 - Selects best-matching songs based on genre, energy, artist, title
 - **Optional**: Applies energy curve ordering (warm up → peak → cool down)
 
-**Output:** `output/analyzed_setlist.json`
+**Output:** `data/output/analyzed_setlist.json`
 
 **Example:**
 
@@ -394,7 +398,7 @@ graph LR
 
 ---
 
-#### **Stage 2: BPM & Metadata Enrichment** (`bpm_lookup.py`)
+#### **Stage 2: BPM & Metadata Enrichment** (`app/legacy_pipeline/bpm_lookup.py`)
 
 **What it does:**
 
@@ -404,9 +408,9 @@ graph LR
 - Uses OpenAI for genre and key detection (optional)
 - **Caches results** in `notes/{song}_metadata.json` for instant re-runs
 
-**Output:** `output/basic_setlist.json` + cached metadata
+**Output:** `data/output/basic_setlist.json` + cached metadata
 
-**Example metadata (`notes/` folder):**
+**Example metadata (`research/notes/` folder):**
 
 ```json
 {
@@ -426,7 +430,7 @@ graph LR
 
 ---
 
-#### **Stage 3: Structure Detection** (`structure_detector.py`)
+#### **Stage 3: Structure Detection** (`app/legacy_pipeline/structure_detector.py`)
 
 **What it does:**
 
@@ -436,7 +440,7 @@ graph LR
 - Calculates **phrase boundaries** (every 8 bars = 32 beats)
 - **Caches results** in `notes/{song}_structure.json`
 
-**Output:** `output/structure_data.json` + cached structure
+**Output:** `data/output/structure_data.json` + cached structure
 
 **Example structure:**
 
@@ -457,7 +461,7 @@ graph LR
 
 ---
 
-#### **Stage 4: Mixing Plan Generation** (`generate_mixing_plan.py`)
+#### **Stage 4: Mixing Plan Generation** (`app/legacy_pipeline/generate_mixing_plan.py`)
 
 **What it does:**
 
@@ -467,7 +471,7 @@ graph LR
 - Applies **genre-specific rules** (EDM = longer, Hip-Hop = shorter)
 - **Snaps transitions to phrase boundaries** (8-bar alignment)
 
-**Output:** `output/mixing_plan.json`
+**Output:** `data/output/mixing_plan.json`
 
 **Example plan:**
 
@@ -499,7 +503,7 @@ graph LR
 
 ---
 
-#### **Stage 5: Final Mix Generation** (`mixing_engine.py`)
+#### **Stage 5: Final Mix Generation** (`app/legacy_pipeline/mixing_engine.py`)
 
 **What it does:**
 
@@ -510,9 +514,9 @@ graph LR
   - 🎯 **Phrase-aligned transitions**
   - 🎧 **Genre-specific overlap** (EDM = 16s, Hip-Hop = 4s, etc.)
 - Normalizes final output for consistent volume
-- Exports polished `output/mix.mp3`
+- Exports polished `data/output/mix.mp3`
 
-**Output:** `output/mix.mp3` (final professional mix!)
+**Output:** `data/output/mix.mp3` (final professional mix!)
 
 **Technical Details:**
 
@@ -524,7 +528,7 @@ graph LR
 
 ---
 
-## 🎵 Understanding the Cache System (`notes/` folder)
+## 🎵 Understanding the Cache System (`research/notes/` folder)
 
 The system intelligently caches analysis results to avoid re-processing:
 
@@ -670,7 +674,7 @@ Librosa: BPM=128, Energy=0.75
 myenv\Scripts\activate
 
 # Run pipeline
-python run_pipeline.py
+python app/legacy_pipeline/run_pipeline.py
 ```
 
 ### macOS/Linux
@@ -680,7 +684,7 @@ python run_pipeline.py
 source myenv/bin/activate
 
 # Run pipeline
-python3 run_pipeline.py
+python3 app/legacy_pipeline/run_pipeline.py
 ```
 
 ### Docker (Coming Soon)
@@ -862,7 +866,7 @@ audio.export("songs/fixed.mp3", format="mp3")
 ```bash
 # Clear cache and re-analyze
 rm notes/*.json
-python run_pipeline.py
+python app/legacy_pipeline/run_pipeline.py
 ```
 
 **6. "Out of memory error"**
@@ -878,7 +882,7 @@ python run_pipeline.py
 Enable detailed logging:
 
 ```python
-# In run_pipeline.py, change:
+# In app/legacy_pipeline/run_pipeline.py, change:
 logging.basicConfig(level=logging.DEBUG)
 ```
 
@@ -985,10 +989,10 @@ _Let the AI handle the math. You handle the vibe._ 🎧
 ## 📝 Changelog
 
 ### Version 4.0 (Latest) - September 2026
-- 🧠 **AI Music Brain** — new `music_brain/` package: knowledge-driven transition matching against all 28 recipes in `DJ/05 - Transition Cookbook/`, librosa-based analysis (BPM/key/structure/vocal presence), Demucs stem separation, a pure scipy/numpy DSP rack (3-band EQ, Linkwitz-Riley sub-bass crossover, filter sweeps, delay, reverb, limiter), and an instant preview/full-mix renderer.
+- 🧠 **AI Music Brain** — new `app/music_brain/` package: knowledge-driven transition matching against all 28 recipes in `DJ/05 - Transition Cookbook/`, librosa-based analysis (BPM/key/structure/vocal presence), Demucs stem separation, a pure scipy/numpy DSP rack (3-band EQ, Linkwitz-Riley sub-bass crossover, filter sweeps, delay, reverb, limiter), and an instant preview/full-mix renderer.
 - 🖥️ **Interactive web workbench** — new `ui/` FastAPI app + Wavesurfer.js frontend: upload two tracks, get ranked AI transition suggestions with explanations, preview instantly, render the mix.
-- 🖇️ **Agent bridge** — `python -m music_brain.agent_bridge` CLI + Python API, JSON in/out, for use by coding agents.
-- ✅ **Test suite** — `tests/` pytest suite covering all of the above (103 tests), run against real sample audio and a real Demucs GPU pass.
+- 🖇️ **Agent bridge** — `python -m app.music_brain.agent_bridge` CLI + Python API, JSON in/out, for use by coding agents.
+- ✅ **Test suite** — `app/tests/` pytest suite covering all of the above (103 tests), run against real sample audio and a real Demucs GPU pass.
 
 ### Version 3.0 - December 2025
 

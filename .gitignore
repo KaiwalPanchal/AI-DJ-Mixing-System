@@ -2,12 +2,12 @@ myenv
 .env
 .cache
 __pycache__
-songs/
-YouTube_Audio_Downloader/downloads/
+data/songs/
+downloader/downloads/
 extra/
-output/
-notes/
-cache/
+data/output/
+research/notes/
+data/cache/
 .pytest_tmp/
 .pytest_cache/
 # mix.mp3

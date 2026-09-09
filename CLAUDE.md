@@ -9,7 +9,7 @@
 ## 1. Project Overview & Quick Reference
 
 This repository unites two complementary domains:
-1. **Python AI Audio Mixing Pipeline:** Automates song selection (GPT-4o/Gemini), librosa acoustic feature extraction, phrase-boundary detection, Camelot harmonic scoring, 32-micro-step tempo warping, and scipy/pydub audio stitching (`output/mix.mp3`).
+1. **Python AI Audio Mixing Pipeline:** Automates song selection (GPT-4o/Gemini), librosa acoustic feature extraction, phrase-boundary detection, Camelot harmonic scoring, 32-micro-step tempo warping, and scipy/pydub audio stitching (`data/output/mix.mp3`).
 2. **Native Obsidian DJ Knowledge Base (`./DJ/`):** 78+ interconnected markdown notes covering music theory, acoustic physics, 28 standardized transition blueprints, 10 genre playbooks, energy management, crowd psychology, and artist case studies (Fred again.., Skrillex, Martin Garrix).
 
 ---
@@ -25,35 +25,48 @@ This repository unites two complementary domains:
 pip install -r requirements.txt
 ```
 
-### Execution Commands
-```bash
-# Download audio from YouTube directly into songs/ directory for mixing (320kbps MP3)
-python YouTube_Audio_Downloader/downloader.py -o songs "<youtube_url>"
+### Repository layout
 
-# Run the full automated end-to-end DJ mixing pipeline
-python run_pipeline.py
-
-# Test individual pipeline stages
-python structure_detector.py           # Librosa phrase & section boundary detection
-python bpm_lookup.py                   # BPM enrichment & Spotify/local cache lookup
-python generate_mixing_plan.py         # AI transition planning & Camelot scoring
-python mixing_engine.py                # DSP crossfade, EQ filter & audio rendering
-python waveform_visualizer.py          # Generate audio visual waveforms
+```
+app/                 The main player: music_brain/ engine, ui/ (FastAPI + console frontend),
+                      tests/, and legacy_pipeline/ (the older end-to-end batch scripts below)
+downloader/           YouTube -> MP3 downloader (downloader.py)
+DJ/                   Obsidian knowledge base (unchanged, see Section 3)
+research/             Experimental / superseded code: older_way/, research_stuff/, notes/
+data/                 Runtime artifacts, not source: songs/, output/, cache/ (all gitignored)
+assets/               Reference screenshots
 ```
 
-### The Music Brain Engine (`music_brain/`) — preferred entry point for new work
+### Execution Commands
+```bash
+# Download audio from YouTube directly into data/songs/ for mixing (320kbps MP3)
+python downloader/downloader.py -o data/songs "<youtube_url>"
 
-`music_brain/` is the knowledge-base-grounded engine (analysis, Demucs stems, 28-recipe transition
-matching, scipy DSP rack, preview rendering). Drive it through `music_brain/agent_bridge.py` — an
-importable Python API *and* a CLI whose every command prints structured JSON to stdout:
+# Run the full automated end-to-end DJ mixing pipeline (legacy)
+python app/legacy_pipeline/run_pipeline.py
+
+# Test individual legacy pipeline stages
+python app/legacy_pipeline/structure_detector.py     # Librosa phrase & section boundary detection
+python app/legacy_pipeline/bpm_lookup.py              # BPM enrichment & Spotify/local cache lookup
+python app/legacy_pipeline/generate_mixing_plan.py    # AI transition planning & Camelot scoring
+python app/legacy_pipeline/mixing_engine.py           # DSP crossfade, EQ filter & audio rendering
+python app/legacy_pipeline/waveform_visualizer.py     # Generate audio visual waveforms
+```
+
+### The Music Brain Engine (`app/music_brain/`) — preferred entry point for new work
+
+`app/music_brain/` is the knowledge-base-grounded engine (analysis, Demucs stems, 28-recipe transition
+matching, scipy DSP rack, preview rendering). Drive it through `app/music_brain/agent_bridge.py` — an
+importable Python API *and* a CLI whose every command prints structured JSON to stdout. Run all
+commands from the repo root, as the `app.` package:
 
 ```bash
-python -m music_brain.agent_bridge analyze songs/input.mp3            # BPM, beatgrid, Camelot key, phrases, sections, energy
-python -m music_brain.agent_bridge separate songs/input.mp3 --stems 4 # 4-stem; --stems 2 = vocals/no_vocals, ~2x faster
-python -m music_brain.agent_bridge match songs/input.mp3 songs/input2.mp3 --top-n 3
-python -m music_brain.agent_bridge preview songs/input.mp3 songs/input2.mp3 \
+python -m app.music_brain.agent_bridge analyze data/songs/input.mp3            # BPM, beatgrid, Camelot key, phrases, sections, energy
+python -m app.music_brain.agent_bridge separate data/songs/input.mp3 --stems 4 # 4-stem; --stems 2 = vocals/no_vocals, ~2x faster
+python -m app.music_brain.agent_bridge match data/songs/input.mp3 data/songs/input2.mp3 --top-n 3
+python -m app.music_brain.agent_bridge preview data/songs/input.mp3 data/songs/input2.mp3 \
     --recipe "Bass Swap" --a-time 60 --b-time 10 --seconds 20 --out preview.mp3
-python -m music_brain.agent_bridge list-recipes
+python -m app.music_brain.agent_bridge list-recipes
 ```
 
 **JSON shapes returned:**
@@ -75,24 +88,24 @@ overrides through `RecipeMatcher.resolve_candidate()`; re-running `match()` and 
 survives is the exact bug fixed in Phase 4.1.
 
 **Which pipeline to reach for:**
-* Use `music_brain.agent_bridge` for anything needing per-track analysis JSON, stems, a scored and
-  explained KB-grounded transition recommendation, a fast 15–30s audition, or backing `ui/server.py`.
+* Use `app.music_brain.agent_bridge` for anything needing per-track analysis JSON, stems, a scored and
+  explained KB-grounded transition recommendation, a fast 15–30s audition, or backing `app/ui/server.py`.
   **New work goes here.**
-* Use `run_pipeline.py` / `structure_detector.py` / `generate_mixing_plan.py` only for the legacy
-  end-to-end batch mix over a whole `songs/` setlist (producing `output/mix.mp3`), or when debugging
+* Use `app/legacy_pipeline/run_pipeline.py` / `structure_detector.py` / `generate_mixing_plan.py` only for the legacy
+  end-to-end batch mix over a whole `data/songs/` setlist (producing `data/output/mix.mp3`), or when debugging
   that older librosa/GPT-4o chain itself.
 
-**REST surface** (`uvicorn ui.server:app --reload`) — all ids are content hashes (`sha256(bytes)[:16]`,
-so re-uploading identical bytes is idempotent) and all blobs live under the gitignored `cache/`:
+**REST surface** (`uvicorn app.ui.server:app --reload`) — all ids are content hashes (`sha256(bytes)[:16]`,
+so re-uploading identical bytes is idempotent) and all blobs live under the gitignored `data/cache/`:
 `POST/GET /api/tracks`, `GET /api/tracks/{id}/analysis`, `POST /api/tracks/{id}/separate`,
 `GET /api/recipes`, `POST /api/match`, `POST /api/preview`, `GET /api/audio/tracks/{id}`,
 `GET /api/audio/previews/{filename}`, `POST/GET /api/samples` + `GET /api/samples/{id}`
-(user-uploaded sampler one-shots → `cache/samples/`), `POST /api/recordings` +
-`GET /api/recordings/{id}` (MediaRecorder captures of live console mixes → `cache/recordings/`).
+(user-uploaded sampler one-shots → `data/cache/samples/`), `POST /api/recordings` +
+`GET /api/recordings/{id}` (MediaRecorder captures of live console mixes → `data/cache/recordings/`).
 
 ```bash
 # Test suite (112+ tests); -m "not slow" skips the Demucs separation tests
-.venv\Scripts\python.exe -m pytest tests/ -q -m "not slow"
+.venv\Scripts\python.exe -m pytest app/tests/ -q -m "not slow"
 ```
 
 ---
