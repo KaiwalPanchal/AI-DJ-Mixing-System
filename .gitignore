@@ -3,6 +3,7 @@ myenv
 .cache
 __pycache__
 songs/
+YouTube_Audio_Downloader/downloads/
 extra/
 output/
 notes/
