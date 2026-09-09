@@ -14,7 +14,9 @@ import mimetypes
 import shutil
 import uuid
 from pathlib import Path
-from typing import Dict, Optional
+from dotenv import load_dotenv
+
+load_dotenv()
 
 from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
