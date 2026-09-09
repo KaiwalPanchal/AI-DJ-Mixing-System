@@ -171,13 +171,34 @@ masterGain.connect(recDest);
 const recBtn = document.getElementById("rec-btn");
 const recStatus = document.getElementById("rec-status");
 const recDownload = document.getElementById("rec-download");
+const recLogDownload = document.getElementById("rec-log-download");
 // Header REC indicator — driven only by the real MediaRecorder state below.
 const recHud = document.getElementById("rec-hud");
 const recClock = document.getElementById("rec-clock");
 let mediaRecorder = null;
 let recChunks = [];
 let recStartedAt = 0;
+let recStartedAudioTime = 0;
 let recTimer = null;
+let questEvents = [];
+
+function questEvent(type, data = {}) {
+  if (!mediaRecorder || mediaRecorder.state !== "recording") return;
+  questEvents.push({ t: Number((audioCtx.currentTime).toFixed(3)), type, ...data });
+}
+
+// Capture semantic automation events plus real user control changes. This is
+// intentionally append-only so a set can be replayed or audited afterwards.
+if (window.djEvents) {
+  window.djEvents.addEventListener("automation-start", (e) => questEvent("automation-start", e.detail));
+  window.djEvents.addEventListener("automation-finish", (e) => questEvent("automation-finish", e.detail));
+  window.djEvents.addEventListener("transition-pin", (e) => questEvent("transition-pin", e.detail));
+}
+document.addEventListener("input", (event) => {
+  const el = event.target;
+  if (!(el instanceof HTMLInputElement) || !el.dataset.deck && el.id !== "crossfader" && el.id !== "master-fader") return;
+  questEvent("control", { control: el.id || `${el.dataset.deck}:${el.dataset.band || el.className}`, value: Number(el.value) });
+}, true);
 
 function pickMimeType() {
   const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
@@ -188,6 +209,7 @@ function startRecording() {
   if (audioCtx.state === "suspended") audioCtx.resume();
   const mimeType = pickMimeType();
   recChunks = [];
+  questEvents = [];
   mediaRecorder = new MediaRecorder(recDest.stream, mimeType ? { mimeType } : undefined);
   mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) recChunks.push(e.data); };
   mediaRecorder.onstop = () => {
@@ -196,10 +218,28 @@ function startRecording() {
     recDownload.href = url;
     recDownload.download = `dj-mix-${new Date().toISOString().replace(/[:.]/g, "-")}.webm`;
     recDownload.hidden = false;
+    const log = {
+      $schema: "https://pulse.dj/schemas/djset-v1.json",
+      metadata: {
+        created_at: new Date().toISOString(),
+        duration_seconds: Number((audioCtx.currentTime - (recStartedAudioTime || audioCtx.currentTime)).toFixed(3)),
+        track_a_id: state.trackA,
+        track_b_id: state.trackB,
+      },
+      control_event_stream: questEvents,
+    };
+    const logUrl = URL.createObjectURL(new Blob([JSON.stringify(log, null, 2)], { type: "application/json" }));
+    if (recLogDownload) {
+      recLogDownload.href = logUrl;
+      recLogDownload.download = `dj-set-${new Date().toISOString().replace(/[:.]/g, "-")}.djset.json`;
+      recLogDownload.hidden = false;
+    }
     recStatus.textContent = `Saved ${(blob.size / 1024).toFixed(0)} KB`;
   };
   mediaRecorder.start(250);
+  questEvent("recording-start", { track_a_id: state.trackA, track_b_id: state.trackB });
   recStartedAt = Date.now();
+  recStartedAudioTime = audioCtx.currentTime;
   recBtn.classList.add("recording");
   recBtn.textContent = "■ STOP REC";
   if (recHud) recHud.classList.add("is-recording");
