@@ -248,9 +248,71 @@ AI-DJ-Mixing-System/
 
 ---
 
-## 🧠 AI Music Brain: Interactive Transition Workbench
+## 🧠 AI Music Brain: Interactive Transition Workbench & Live Maker
 
-Alongside the automated `app/legacy_pipeline/run_pipeline.py` flow above, this repo also includes the **AI Music Brain** — an interactive workbench (spec: `MUSIC_BRAIN_IMPLEMENTATION_PROMPT.md`) for exploring transitions between two tracks by hand, grounded in the 28 recipes documented in `DJ/05 - Transition Cookbook/` rather than a generic crossfade.
+Alongside the automated `app/legacy_pipeline/run_pipeline.py` batch pipeline, this project features the **AI Music Brain Interactive Workbench** (spec: `MUSIC_BRAIN_IMPLEMENTATION_PROMPT.md`) — a club-grade browser DJ workstation (FastAPI + Web Audio API + Wavesurfer.js) grounded in the 28 professional transition recipes documented in `DJ/05 - Transition Cookbook/`.
+
+### 🎛️ DJ Console Workbench Overview
+
+![DJ Console Workbench Overview](assets/ui-workbench-overview.png)
+
+The web console provides a full-featured digital DJ workstation:
+- **PULSE AI Engine Bar**: Live tempo-matching telemetry, master output VU meters, and Deck A/B insert FX racks (Filter, Echo, Reverb, Flanger, Phaser, Crusher).
+- **Dual-Stacked Waveforms**: Synchronized viewport with downbeat alignment, phrase boundaries, and live transition region trimming.
+- **AI Transition Brain**: Automatic detection and ranking of optimal transition recipes with harmonic and phrase-matched compatibility scoring.
+- **Hardware Deck Controllers & Mixer**: Responsive jog wheels, pitch/tempo sliders (±8%), 3-band kill EQs, crossfader with equal-power curves, and live recording engine with `djset-v1` event logging.
+- **8-Slot Synthesized Sampler**: Real-time one-shot drum and FX pads (Kick, Snare, Clap, Hat, Open Hat, Tom, Zap, Sweep) routed directly to master.
+- **Track Browser**: Fast library search, automatic sorting by BPM/Key/Energy, and one-click loading to Deck A or Deck B.
+
+---
+
+### 🌊 Dual-Stacked Waveform Viewport & Telemetry
+
+![Waveform Stage & Transition Points](assets/ui-waveform-stage.png)
+
+- **Sample-Accurate Navigation**: Click anywhere on the waveform to seek; **Shift-click** pins a custom AI exit/entry point without interrupting audio playback.
+- **Interactive Region Trimming**: Drag region handles to define custom mix boundaries for Track A and Track B.
+- **Live Transition Telemetry**: Readouts track precise exit timestamps, intro/outro trims, and incoming entry points in real time.
+- **Tempo Match & Key Display**: Instant visual indicator showing BPM differential (+2.00 BPM) and Camelot key alignment (8A / 8A).
+
+---
+
+### 🧠 AI Transition Brain & Live Transition Maker
+
+![AI Transition Brain](assets/ui-ai-transition-brain.png)
+
+- **Context-Aware Suggestions**: Analyzes energy curves, vocal overlap risks, and harmonic compatibility to score candidate recipes (e.g. *Bass Swap 95%*, *Drop Swap 88%*, *Echo Out 82%*).
+- **Ghost Cue Markers**: Hovering any suggestion card displays ghost markers on both waveforms to visualize exact entry and exit cue points before committing.
+- **Live Maker Automation**:
+  - **ARM ON CONSOLE**: Arms the transition for live execution. Automatically pre-rolls both decks, aligns beat grids within ±8% tempo bounds, and schedules low-EQ cutoffs and crossfader automation.
+  - **CANCEL LIVE RUN**: Instantly aborts pending automation without muting playback.
+  - **DJ Manual Takeover**: Touching any fader or knob during an automated transition seamlessly transfers control back to the DJ with zero audio dropouts.
+- **Instant DSP Audition**: Click **PREVIEW AT MY POINTS** or render full mixes with Demucs stem separation (*STEMS A*, *STEMS B*).
+
+---
+
+### 🎚️ Hardware Decks & 2-Channel Mixer
+
+![Decks and 2-Channel Mixer](assets/ui-decks-and-mixer.png)
+
+- **CDJ-Style Deck Controllers**: Vinyl jog wheels with spinning playhead animations, pitch faders with ±8% range, Tap Tempo, beat jumping (1/4 to 16 bars), and instant loop roll controls.
+- **Performance Pads**: 4-pad matrix supporting **HOT CUE**, **ROLL**, **SLICER**, and **SAMPLER** modes.
+- **Club-Grade 2-Channel Mixer**:
+  - Independent **TRIM** and 3-band **HI / MID / LOW** rotary EQ knobs with visual frequency cuts.
+  - High-precision vertical channel volume faders and dual stereo LED level meters.
+  - Smooth **Equal-Power Crossfader** with live automation binding.
+  - Master volume control and **REC MIX** button that records the performance and downloads both stereo audio (`.webm`/`.wav`) and a standardized `djset-v1` event log.
+
+---
+
+### 📱 Responsive Mobile View (390px Viewport)
+
+![Responsive Mobile Console](assets/ui-mobile-view.png)
+
+- Fully optimized for tablets and mobile devices with touch-friendly controls, adaptive vertical stacking, and responsive layout wrapping.
+- All waveform interactions, live transition controls, mixer dials, and sampler pads remain fully accessible without viewport overflow.
+
+---
 
 ### What it does
 
@@ -267,12 +329,15 @@ Alongside the automated `app/legacy_pipeline/run_pipeline.py` flow above, this r
 uvicorn app.ui.server:app --reload
 # then open http://127.0.0.1:8000
 
+# Run automated browser end-to-end tests (Playwright)
+npm run test:e2e
+
 # CLI / agent bridge (structured JSON in, structured JSON out)
 python -m app.music_brain.agent_bridge analyze data/songs/track1.mp3
 python -m app.music_brain.agent_bridge match data/songs/track1.mp3 data/songs/track2.mp3
 python -m app.music_brain.agent_bridge preview data/songs/track1.mp3 data/songs/track2.mp3 --recipe "Bass Swap"
 
-# Test suite
+# Python test suite
 pytest app/tests/
 ```
 
@@ -304,6 +369,13 @@ Place your MP3 files in the `data/songs/` folder:
 - `01 - Title.mp3` ✅
 - `[Source] Title.mp3` ✅
 - Any MP3 format ✅
+
+> [!TIP]
+> **Need to download tracks from YouTube?**
+> Use the built-in [YouTube Audio Downloader](downloader/README.md) in `./downloader/` to fetch 320 kbps MP3s with embedded artwork and ID3 tags:
+> ```bash
+> python downloader/downloader.py "https://www.youtube.com/watch?v=VIDEO_ID"
+> ```
 
 #### 2. Run the Pipeline
 

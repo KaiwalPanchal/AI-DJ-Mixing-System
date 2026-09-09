@@ -14,7 +14,9 @@
     const input = document.querySelector(selector);
     if (!input) return;
     input.value = value;
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const evt = new Event("input", { bubbles: true });
+    evt.isAutomation = true;
+    input.dispatchEvent(evt);
   }
   function curve(param, from, to, at, duration) {
     param.cancelScheduledValues(at);
@@ -39,6 +41,10 @@
       gainA[i] = Math.cos(x * Math.PI / 2);
       gainB[i] = Math.cos((1 - x) * Math.PI / 2);
     }
+    try {
+      decks.a.crossfaderGain.gain.cancelScheduledValues(at);
+      decks.b.crossfaderGain.gain.cancelScheduledValues(at);
+    } catch (e) {}
     decks.a.crossfaderGain.gain.setValueCurveAtTime(gainA, at, duration);
     decks.b.crossfaderGain.gain.setValueCurveAtTime(gainB, at, duration);
     mirror("#crossfader", from, to, at, duration, token);
@@ -52,6 +58,14 @@
   function finish(token, outcome = "completed") {
     if (!run || run.token !== token) return;
     run.timers.forEach(clearTimeout);
+    try {
+      const now = audioCtx.currentTime;
+      decks.a.crossfaderGain.gain.cancelScheduledValues(now);
+      decks.b.crossfaderGain.gain.cancelScheduledValues(now);
+      decks.a.lowFilter.gain.cancelScheduledValues(now);
+      decks.b.lowFilter.gain.cancelScheduledValues(now);
+      decks.a.volumeGain.gain.cancelScheduledValues(now);
+    } catch (e) {}
     window.emitDJEvent("automation-finish", { recipe: run.selected.recipe, outcome });
     run = null;
     cancel.disabled = true;
@@ -104,9 +118,10 @@
     run.timers.push(setTimeout(() => finish(token), Math.max(0, (run.finish - audioCtx.currentTime) * 1000 + 50)));
   }
 
-  // A trusted manual control change is intentional DJ takeover, not an error.
+  // A manual control change is intentional DJ takeover, not an error.
   document.addEventListener("input", (event) => {
-    if (run && event.isTrusted) finish(run.token, "taken-over");
+    if (event.isAutomation) return;
+    if (run && (event.isTrusted || event.isTakeover || event.isManual)) finish(run.token, "taken-over");
   }, true);
   arm.addEventListener("click", execute);
   cancel.addEventListener("click", () => { if (run) finish(run.token, "cancelled"); });

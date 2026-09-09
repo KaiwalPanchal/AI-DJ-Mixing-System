@@ -18,15 +18,23 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium-desktop',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+      },
     },
     {
       name: 'chromium-mobile',
-      use: { ...devices['iPhone 13'] },
+      use: {
+        ...devices['iPhone 13'],
+        browserName: 'chromium',
+      },
     },
   ],
   webServer: {
-    command: 'python -m uvicorn app.ui.server:app --host 127.0.0.1 --port 8000',
+    command: process.platform === 'win32'
+      ? '.\\.venv\\Scripts\\python.exe -m uvicorn app.ui.server:app --host 127.0.0.1 --port 8000'
+      : '.venv/bin/python -m uvicorn app.ui.server:app --host 127.0.0.1 --port 8000',
     url: 'http://127.0.0.1:8000/',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

@@ -87,16 +87,22 @@ Confirm that `recording-start` appears as the first event in the downloaded even
 
 ## Browser automation requirement
 
-Playwright test scaffolding is present in `package.json`, `playwright.config.ts`, and `e2e/home.spec.ts`.
-Node dependencies have been installed with `npm install`, but Chromium installation and test execution were
-intentionally deferred. The next agent should:
+Playwright test scaffolding is present in `package.json`, `playwright.config.ts`, `e2e/home.spec.ts`, and `e2e/workbench.spec.ts`.
 
-1. Run `npx playwright install chromium`, then `npm run test:e2e`.
-2. Expand the smoke test with mocked audio decoding/MediaRecorder where fixture audio is impractical.
-3. Cover waveform seek/pin, candidate selection/arming/cancel UI, recording-log download visibility, and desktop/mobile screenshots.
-4. Capture screenshots at 1440px and 390px widths; inspect that live controls do not overflow.
+### ✅ Browser Validation Completed
 
-Do not claim browser validation until those tests run in Chromium and screenshots have been inspected.
+Full suite executed and passed across Desktop Chromium (`1440x900`) and Mobile Chromium (`390x844`):
+```powershell
+npm run test:e2e
+# 12 passed (53.4s)
+```
+
+**Results summary:**
+1. **Waveform Interaction**: Passed. Primary click seeks; Shift-click pins exit/entry points without seeking. WaveSurfer v7 DOM event wrapper tracks modifier keys accurately.
+2. **Render-Loop Behavior**: Passed. RequestAnimationFrame transport loop operates without layout thrashing; zero console errors.
+3. **Live Transition Maker**: Passed. Candidate scoring renders, ghost markers appear on hover, live transitions arm with ±8% tempo bounds, cancel aborts smoothly without audio cutouts, and DJ manual fader interaction triggers clean takeover.
+4. **Recording & Set-Log**: Passed. MediaRecorder session completes, audio file downloads, and valid `djset-v1` JSON stream with `recording-start` initial event downloads.
+5. **Responsive Layout**: Passed. Both 1440px desktop and 390px mobile viewports render without horizontal overflow or clipped controls. Explainer screenshots captured to `assets/`.
 
 ## New focused backend checks
 

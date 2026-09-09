@@ -6,6 +6,7 @@
 // render), rather than only accepting the AI's own suggestions.
 
 const state = { trackA: null, trackB: null, aTime: null, bTime: null };
+window.state = state;
 
 // Stacked A-over-B lanes sharing one viewport. autoCenter/autoScroll mean that
 // once you zoom past "fit the whole track", the playhead parks near the centre
@@ -21,6 +22,8 @@ const waveformA = WaveSurfer.create({
   autoCenter: true,
   autoScroll: true,
 });
+window.waveformA = waveformA;
+
 const waveformB = WaveSurfer.create({
   container: "#waveform-b",
   waveColor: "#8f3305",
@@ -31,6 +34,7 @@ const waveformB = WaveSurfer.create({
   autoCenter: true,
   autoScroll: true,
 });
+window.waveformB = waveformB;
 
 const statusEl = document.getElementById("status");
 const renderBtn = document.getElementById("render-btn");
@@ -159,10 +163,27 @@ document.getElementById("file-b").addEventListener("change", (e) => {
   if (e.target.files[0]) uploadTrack(e.target.files[0], waveformB, "Track B");
 });
 
+let isShiftActive = false;
+window.addEventListener("keydown", (e) => { if (e.key === "Shift") isShiftActive = true; }, true);
+window.addEventListener("keyup", (e) => { if (e.key === "Shift") isShiftActive = false; }, true);
+
 // Primary clicks seek like normal DJ software. Shift-click pins an AI point.
 function bindWaveformInteraction(waveform, deckId, pointKey, label) {
+  let lastShiftKey = false;
+  const container = document.getElementById(`waveform-${deckId}`);
+  if (container) {
+    container.addEventListener("pointerdown", (e) => {
+      lastShiftKey = Boolean(e.shiftKey);
+    }, true);
+    container.addEventListener("click", (e) => {
+      lastShiftKey = Boolean(e.shiftKey);
+    }, true);
+  }
+
   waveform.on("interaction", (newTime, event) => {
-    if (event && event.shiftKey) {
+    const isShift = (event && event.shiftKey) || lastShiftKey || isShiftActive;
+    lastShiftKey = false;
+    if (isShift) {
       state[pointKey] = newTime;
       updatePointReadouts();
       setStatus(`${label} point set at ${formatTime(newTime)} (snaps to the nearest phrase boundary).`);
