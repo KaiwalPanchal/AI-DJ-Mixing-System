@@ -232,6 +232,7 @@ class FXUnit {
 }
 
 const fxUnits = { a: new FXUnit(decks.a), b: new FXUnit(decks.b) };
+window.fxUnits = fxUnits;
 
 // The FX bar's effect selector is a row of hardware-style buttons rather than
 // a <select>; each one sets the real FXUnit type on that deck. (A <select

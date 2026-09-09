@@ -238,6 +238,11 @@
     <button class="hw-btn" id="stems-b-btn" disabled title="Separate Deck B into stems (needed for stem-based recipes)">STEMS B</button>
     <button class="hw-btn accent-btn" id="render-btn" disabled>RENDER FULL MIX ▾</button>
   </div>
+  <div class="live-transition-controls" aria-live="polite">
+    <span class="hud-label" id="live-transition-status">LIVE MAKER: select a suggestion, then arm it</span>
+    <button class="hw-btn accent-btn" id="live-transition-arm" disabled>ARM ON CONSOLE</button>
+    <button class="hw-btn" id="live-transition-cancel" disabled>CANCEL LIVE RUN</button>
+  </div>
   <div id="candidates"></div>
   <div id="preview-player" hidden>
     <span class="hud-label">PREVIEW</span>
@@ -489,6 +494,7 @@
       <button id="rec-btn" class="hw-btn rec-btn">● REC MIX</button>
       <span id="rec-status" class="rec-status">Not recording</span>
       <a id="rec-download" class="rec-download" hidden download="dj-mix.webm">↓ Download last recording</a>
+      <a id="rec-log-download" class="rec-download" hidden download="dj-set.djset.json">↓ Download set log</a>
     </div>
   </section>
 
@@ -680,6 +686,7 @@
 <script src="/app.js"></script>
 <script src="/deck-controller.js"></script>
 <script src="/fx-rack.js"></script>
+<script src="/automation.js"></script>
 <script src="/performance.js"></script>
 <script src="/browser.js"></script>
 </body>

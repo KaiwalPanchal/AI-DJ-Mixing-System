@@ -159,19 +159,23 @@ document.getElementById("file-b").addEventListener("change", (e) => {
   if (e.target.files[0]) uploadTrack(e.target.files[0], waveformB, "Track B");
 });
 
-// Click-to-set a rough transition point on each waveform. WaveSurfer v7
-// emits "interaction" with the clicked time in seconds directly.
-waveformA.on("interaction", (newTime) => {
-  state.aTime = newTime;
-  updatePointReadouts();
-  setStatus(`Exit point set on Track A at ${formatTime(newTime)} (will snap to the nearest phrase boundary).`);
-});
-
-waveformB.on("interaction", (newTime) => {
-  state.bTime = newTime;
-  updatePointReadouts();
-  setStatus(`Entry point set on Track B at ${formatTime(newTime)} (will snap to the nearest phrase boundary).`);
-});
+// Primary clicks seek like normal DJ software. Shift-click pins an AI point.
+function bindWaveformInteraction(waveform, deckId, pointKey, label) {
+  waveform.on("interaction", (newTime, event) => {
+    if (event && event.shiftKey) {
+      state[pointKey] = newTime;
+      updatePointReadouts();
+      setStatus(`${label} point set at ${formatTime(newTime)} (snaps to the nearest phrase boundary).`);
+      window.emitDJEvent && window.emitDJEvent("transition-pin", { deck: deckId, value: newTime });
+      return;
+    }
+    const deck = window.decks && window.decks[deckId];
+    if (deck) deck.seek(newTime);
+    setStatus(`Deck ${deckId.toUpperCase()} sought to ${formatTime(newTime)}. Shift-click to pin a transition point.`);
+  });
+}
+bindWaveformInteraction(waveformA, "a", "aTime", "Exit");
+bindWaveformInteraction(waveformB, "b", "bTime", "Entry");
 
 clearPointsBtn.addEventListener("click", () => {
   state.aTime = null;
@@ -219,7 +223,10 @@ async function suggestTransitions() {
     `;
     card.addEventListener("mouseenter", () => showGhostMarkers(candidate.a_time, candidate.b_time));
     card.addEventListener("mouseleave", clearGhostMarkers);
-    card.addEventListener("click", () => renderTransition({ recipe: candidate.recipe, useManualPoints: false }));
+    card.addEventListener("click", () => {
+      window.liveTransition && window.liveTransition.select(candidate);
+      renderTransition({ recipe: candidate.recipe, useManualPoints: false });
+    });
     candidatesEl.appendChild(card);
   });
 }

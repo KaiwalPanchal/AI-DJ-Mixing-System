@@ -1,6 +1,6 @@
 # Implementation Status — 2026-09-10
 
-Implementation is intentionally paused at the user's request before further roadmap work.
+Implementation resumed on 2026-09-10. This document records the completed foundation and remaining work.
 
 ## Completed foundation work
 

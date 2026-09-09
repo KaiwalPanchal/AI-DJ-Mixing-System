@@ -105,3 +105,17 @@ not gaps to fill:
   fallback instead.
 - **Hot cues aren't drawn on the waveform.** The DOM containers exist and are now used by the AI ghost
   markers, but real hot cues remain pad-only with no on-waveform visualization.
+
+## 9. In-progress live-console foundation (2026-09-10)
+
+- **Waveform seek and AI point selection:** ✅ A normal main-waveform click seeks the deck. Shift-click
+  pins the outgoing/incoming AI point, which the backend phrase-snaps when rendering or matching.
+- **Live Transition Maker:** ⚠️ Candidate cards can arm a phrase-timed live console run. Bass Swap,
+  Drop Swap, Filter Transition, Echo Out, Quick Cut, and Hard Cut schedule against the Web Audio clock;
+  a manual trusted control move cancels remaining automation. It still needs browser/audio QA, a visual
+  mix corridor, emergency recovery, and broader recipe coverage.
+- **Set-log download:** ⚠️ Stopping a browser recording now also offers a `djset-v1` JSON download with
+  recording metadata and captured control/automation events. Backend persistence, Obsidian export, and
+  replay are not implemented.
+- **Render-loop optimization:** ✅ Overview nodes and readouts are cached/dirty-checked, and overview
+  updates use compositor transforms. The AudioContext requests interactive latency.

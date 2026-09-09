@@ -11,7 +11,14 @@
 // Depends on globals `waveformA`, `waveformB`, and `state` from app.js
 // (loaded first).
 
-const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+
+// Semantic events keep recording and automation independent from the widgets
+// that happen to originate a control change.
+window.djEvents = window.djEvents || new EventTarget();
+window.emitDJEvent = window.emitDJEvent || ((type, detail = {}) => {
+  window.djEvents.dispatchEvent(new CustomEvent(type, { detail: { ...detail, t: audioCtx.currentTime } }));
+});
 
 // Single shared master output stage. Every deck's crossfaderGain lands here
 // (instead of going straight to the destination) so one fader controls the
@@ -62,6 +69,13 @@ class Deck {
     this._spinUpRate = 1;
     this._spinUpPos = 0;
     this._spinUpTimer = null;
+    this.ovPlayedEl = document.querySelector(`#overview-${id} .ov-played`);
+    this.ovHeadEl = document.querySelector(`#overview-${id} .ov-head`);
+    this.jogPosEl = document.getElementById(`jogpos-${id}`);
+    this.bpmEl = document.getElementById(`bpm-${id}`);
+    this._lastClock = "";
+    this._lastOverviewPct = -1;
+    this._lastBpm = "";
 
     // Pre-EQ gain stage (channel trim), distinct from the volume fader.
     this.inputGain = audioCtx.createGain();
@@ -544,6 +558,7 @@ const decks = {
   a: new Deck("a", waveformA),
   b: new Deck("b", waveformB),
 };
+window.decks = decks;
 
 // --- Trim regions (WaveSurfer Regions plugin) --------------------------------
 
@@ -1066,11 +1081,12 @@ function paintTempoMatch() {
 }
 
 function paintOverview(deck) {
-  const strip = document.getElementById(`overview-${deck.id}`);
-  if (!strip || !deck.buffer) return;
+  if (!deck.ovPlayedEl || !deck.ovHeadEl || !deck.buffer) return;
   const pct = (deck._currentPosition() / deck.buffer.duration) * 100;
-  strip.querySelector(".ov-played").style.width = `${pct}%`;
-  strip.querySelector(".ov-head").style.left = `${pct}%`;
+  if (Math.abs(pct - deck._lastOverviewPct) < 0.15) return;
+  deck._lastOverviewPct = pct;
+  deck.ovPlayedEl.style.transform = `scaleX(${pct / 100})`;
+  deck.ovHeadEl.style.transform = `translateX(${pct}%)`;
 }
 
 let cursorTick = 0;
@@ -1086,13 +1102,19 @@ function animateFrame() {
     const timeEl = deck.id === "a" ? timeElA : timeElB;
     if (deck.buffer) {
       const pos = deck._currentPosition();
-      timeEl.textContent = `${formatClock(pos)} / ${formatClock(deck.buffer.duration)}`;
-      const jogEl = document.getElementById(`jogpos-${deck.id}`);
-      if (jogEl) jogEl.textContent = formatClock(pos);
+      const clock = formatClock(pos);
+      if (deck._lastClock !== clock) {
+        deck._lastClock = clock;
+        timeEl.textContent = `${clock} / ${formatClock(deck.buffer.duration)}`;
+        if (deck.jogPosEl) deck.jogPosEl.textContent = clock;
+      }
       paintOverview(deck);
     }
-    const bpmEl = document.getElementById(`bpm-${deck.id}`);
-    if (bpmEl && deck.buffer) bpmEl.textContent = effectiveBpm(deck).toFixed(1);
+    const bpm = deck.buffer ? effectiveBpm(deck).toFixed(1) : "";
+    if (deck.bpmEl && bpm && deck._lastBpm !== bpm) {
+      deck._lastBpm = bpm;
+      deck.bpmEl.textContent = bpm;
+    }
   });
 
   // Keep the WaveSurfer cursor tracking the Web Audio playhead (throttled to
