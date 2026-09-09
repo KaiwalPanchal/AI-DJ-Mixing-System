@@ -19,7 +19,7 @@ from typing import Optional
 
 from music_brain.analyzer import analyze as _analyze
 from music_brain.knowledge_parser import KnowledgeParser
-from music_brain.recipe_matcher import RecipeMatcher, TransitionCandidate
+from music_brain.recipe_matcher import RecipeMatcher
 from music_brain.stem_service import separate as _separate
 from music_brain.transition_renderer import render_preview
 
@@ -67,31 +67,23 @@ def preview(
     recipe_name: Optional[str] = None,
     out: Optional[str] = None,
     preview_seconds: float = 20.0,
+    a_time: Optional[float] = None,
+    b_time: Optional[float] = None,
 ) -> dict:
-    """Renders a preview snippet. If recipe_name is omitted, uses the
-    top-ranked match."""
+    """Renders a preview snippet.
+
+    - recipe_name and a_time/b_time all omitted: uses the AI's own top match.
+    - recipe_name given, a_time/b_time omitted: that recipe at the AI's own
+      best-guess points.
+    - a_time and/or b_time given: a genuine manual override — your point(s)
+      win (snapped to the nearest real phrase boundary), not the AI's.
+    """
     track_a = _analyze(track_a_path)
     track_b = _analyze(track_b_path)
     matcher = RecipeMatcher(_get_knowledge())
-    candidates = matcher.match(track_a, track_b, top_n=28)
-
-    if recipe_name:
-        candidate = next((c for c in candidates if c.recipe.name == recipe_name), None)
-        if candidate is None:
-            recipe = _get_knowledge().get(recipe_name)
-            if recipe is None:
-                raise ValueError(f"Unknown recipe: {recipe_name!r}")
-            candidate = TransitionCandidate(
-                recipe=recipe, score=0.0,
-                a_time=candidates[0].a_time if candidates else 0.0,
-                b_time=candidates[0].b_time if candidates else 0.0,
-                camelot_score=0.0, bpm_score=0.0, phrase_score=0.0, vocal_penalty=0.0,
-                explanation=f"Manually requested recipe: {recipe_name}",
-            )
-    else:
-        if not candidates:
-            raise ValueError("No transition candidates found for this track pair")
-        candidate = candidates[0]
+    candidate = matcher.resolve_candidate(
+        track_a, track_b, recipe_name=recipe_name, a_time=a_time, b_time=b_time,
+    )
 
     result = render_preview(
         track_a_path, track_b_path, candidate,
@@ -144,6 +136,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_preview.add_argument("--recipe", default=None)
     p_preview.add_argument("--out", default=None)
     p_preview.add_argument("--seconds", type=float, default=20.0)
+    p_preview.add_argument("--a-time", type=float, default=None, help="Manual exit point on track_a (seconds); overrides the AI's own point.")
+    p_preview.add_argument("--b-time", type=float, default=None, help="Manual entry point on track_b (seconds); overrides the AI's own point.")
 
     sub.add_parser("list-recipes", help="List all 28 parsed transition recipes.")
 
@@ -165,6 +159,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             payload = preview(
                 args.track_a, args.track_b,
                 recipe_name=args.recipe, out=args.out, preview_seconds=args.seconds,
+                a_time=args.a_time, b_time=args.b_time,
             )
         elif args.command == "list-recipes":
             payload = list_recipes()

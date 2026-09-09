@@ -127,6 +127,18 @@ def find_entry_candidates(track: TrackAnalysis) -> List[float]:
     return candidates
 
 
+def nearest_phrase_boundary(track: TrackAnalysis, time: float) -> float:
+    """Snaps a rough, manually-picked time to the nearest 8-bar phrase
+    boundary — per CLAUDE.md's "transition entry/exit timestamps must snap
+    to 8-bar (32-beat) phrase boundaries" rule. Falls back to the raw time
+    if the track has no detected phrase boundaries.
+    """
+    boundaries = track.phrase_boundaries_8bar
+    if not boundaries:
+        return time
+    return min(boundaries, key=lambda b: abs(b - time))
+
+
 def _phrase_transition_window(track: TrackAnalysis, bars: int = 16) -> float:
     """Seconds spanned by `bars` bars at the track's BPM."""
     if track.bpm <= 0:
@@ -260,6 +272,79 @@ class RecipeMatcher:
 
         ranked = sorted(best_per_recipe.values(), key=lambda c: c.score, reverse=True)
         return ranked[:top_n]
+
+    def score_pair(
+        self,
+        recipe_name: str,
+        track_a: TrackAnalysis,
+        a_time: float,
+        track_b: TrackAnalysis,
+        b_time: float,
+        snap_to_phrase: bool = True,
+    ) -> TransitionCandidate:
+        """Scores one specific recipe at explicit, user-chosen times — the
+        manual-override path (as opposed to `match`, which picks its own
+        points). Unlike `match`, this never substitutes the AI's own points;
+        it only snaps the *given* rough time to the nearest real phrase
+        boundary on each track (never mid-phrase), per CLAUDE.md.
+        """
+        recipe = self.knowledge.get(recipe_name)
+        if recipe is None:
+            raise ValueError(f"Unknown recipe: {recipe_name!r}")
+
+        if snap_to_phrase:
+            a_time = nearest_phrase_boundary(track_a, a_time)
+            b_time = nearest_phrase_boundary(track_b, b_time)
+
+        return self._score_one(recipe, track_a, a_time, track_b, b_time)
+
+    def resolve_candidate(
+        self,
+        track_a: TrackAnalysis,
+        track_b: TrackAnalysis,
+        recipe_name: Optional[str] = None,
+        a_time: Optional[float] = None,
+        b_time: Optional[float] = None,
+        top_n_for_default: int = 3,
+    ) -> TransitionCandidate:
+        """The single entry point both the CLI/agent bridge and the web API
+        use to decide what to actually render:
+
+        - No recipe_name and no times: the AI's own top suggestion (`match`).
+        - recipe_name given, times omitted: that recipe scored at the AI's
+          own best guess for its exit/entry points.
+        - Either time given (with or without recipe_name): a genuine manual
+          override — the given time(s) win, snapped to the nearest phrase
+          boundary; any omitted time falls back to the AI's best guess.
+
+        This is what fixes the bug where a manually-picked time was silently
+        discarded whenever the chosen recipe happened to already appear
+        among the AI's own scored candidates.
+        """
+        manual_override = a_time is not None or b_time is not None
+
+        if not manual_override and recipe_name is None:
+            candidates = self.match(track_a, track_b, top_n=1)
+            if not candidates:
+                raise ValueError("No transition candidates found for this track pair")
+            return candidates[0]
+
+        # Need the AI's own best-guess points as defaults for whichever of
+        # a_time/b_time (and whichever recipe) wasn't explicitly given.
+        default_candidates = self.match(track_a, track_b, top_n=top_n_for_default)
+        if recipe_name is None:
+            if not default_candidates:
+                raise ValueError("No transition candidates found for this track pair")
+            recipe_name = default_candidates[0].recipe.name
+
+        matched_default = next((c for c in default_candidates if c.recipe.name == recipe_name), None)
+        default_a = matched_default.a_time if matched_default else (default_candidates[0].a_time if default_candidates else 0.0)
+        default_b = matched_default.b_time if matched_default else (default_candidates[0].b_time if default_candidates else 0.0)
+
+        final_a = a_time if a_time is not None else default_a
+        final_b = b_time if b_time is not None else default_b
+
+        return self.score_pair(recipe_name, track_a, final_a, track_b, final_b, snap_to_phrase=manual_override)
 
 
 if __name__ == "__main__":

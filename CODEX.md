@@ -9,16 +9,23 @@
 
 ## 1. System Architecture & Pipeline Data Contracts
 
-The codebase executes an automated, 5-stage DJ mixing pipeline:
+The codebase executes an automated, 5-stage DJ mixing pipeline with an integrated YouTube audio acquisition utility:
 
 ```mermaid
 graph TD
-    Input["User Prompt / Song Selection"] --> Stage1["1. track_analysis_openai_approach.py<br>(OpenAI GPT-4o song selection)"]
+    YT["YouTube Links / User Requests"] --> Downloader["YouTube_Audio_Downloader/downloader.py<br>(yt-dlp 320kbps MP3 to songs/)"]
+    Downloader --> Songs["songs/ (Audio Library)"]
+    Songs --> Stage1["1. track_analysis_openai_approach.py<br>(OpenAI GPT-4o song selection)"]
     Stage1 --> Stage2["2. bpm_lookup.py<br>(Librosa / Spotify metadata enrichment)"]
     Stage2 --> Stage3["3. structure_detector.py<br>(Chorus/verse & energy boundary detection)"]
     Stage3 --> Stage4["4. generate_mixing_plan.py<br>(Camelot key scoring & transition planning)"]
     Stage4 --> Stage5["5. mixing_engine.py<br>(32-step tempo warp, EQ filtering & audio render)"]
     Stage5 --> Output["output/mix.mp3"]
+```
+
+### Audio Acquisition Command:
+```bash
+python YouTube_Audio_Downloader/downloader.py -o songs "<youtube_url>"
 ```
 
 ### JSON Data Contracts

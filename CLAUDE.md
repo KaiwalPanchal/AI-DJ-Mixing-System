@@ -27,6 +27,9 @@ pip install -r requirements.txt
 
 ### Execution Commands
 ```bash
+# Download audio from YouTube directly into songs/ directory for mixing (320kbps MP3)
+python YouTube_Audio_Downloader/downloader.py -o songs "<youtube_url>"
+
 # Run the full automated end-to-end DJ mixing pipeline
 python run_pipeline.py
 
@@ -36,6 +39,60 @@ python bpm_lookup.py                   # BPM enrichment & Spotify/local cache lo
 python generate_mixing_plan.py         # AI transition planning & Camelot scoring
 python mixing_engine.py                # DSP crossfade, EQ filter & audio rendering
 python waveform_visualizer.py          # Generate audio visual waveforms
+```
+
+### The Music Brain Engine (`music_brain/`) — preferred entry point for new work
+
+`music_brain/` is the knowledge-base-grounded engine (analysis, Demucs stems, 28-recipe transition
+matching, scipy DSP rack, preview rendering). Drive it through `music_brain/agent_bridge.py` — an
+importable Python API *and* a CLI whose every command prints structured JSON to stdout:
+
+```bash
+python -m music_brain.agent_bridge analyze songs/input.mp3            # BPM, beatgrid, Camelot key, phrases, sections, energy
+python -m music_brain.agent_bridge separate songs/input.mp3 --stems 4 # 4-stem; --stems 2 = vocals/no_vocals, ~2x faster
+python -m music_brain.agent_bridge match songs/input.mp3 songs/input2.mp3 --top-n 3
+python -m music_brain.agent_bridge preview songs/input.mp3 songs/input2.mp3 \
+    --recipe "Bass Swap" --a-time 60 --b-time 10 --seconds 20 --out preview.mp3
+python -m music_brain.agent_bridge list-recipes
+```
+
+**JSON shapes returned:**
+* `analyze` → `path`, `duration`, `bpm`, `beat_times[]`, `downbeat_times[]`, `phrase_boundaries_8bar[]`,
+  `phrase_boundaries_16bar[]`, `key` (Camelot), `energy_curve[]`, `energy_times[]`, `sections[]`,
+  `vocal_active_regions[]`.
+* `separate` → `audio_hash`, `model`, `two_stems`, `stems{name: abs_path}`, `cache_dir`, `from_cache`.
+* `match` → `track_a`, `track_b`, `candidates[]` (each: `recipe`, `score` 0–100, `a_time`, `b_time`,
+  `explanation`, and the `camelot_score` / `bpm_score` / `phrase_score` / `vocal_penalty` sub-scores).
+* `preview` → `recipe`, `explanation`, `score`, `output_path`, `duration_seconds`,
+  `render_time_seconds`, `peak_dbfs`, `sample_rate`.
+* `list-recipes` → `recipes[]` (17-part template fields + `requires_stems`, `max_bpm_delta`,
+  `camelot_compatible_only`).
+* Failures print `{"error": "..."}` and exit non-zero.
+
+**`--a-time` / `--b-time` are genuine manual overrides**, not hints: your point wins (snapped to the
+nearest real 8-bar phrase boundary) and any omitted side falls back to the AI's guess. Always route
+overrides through `RecipeMatcher.resolve_candidate()`; re-running `match()` and hoping the manual point
+survives is the exact bug fixed in Phase 4.1.
+
+**Which pipeline to reach for:**
+* Use `music_brain.agent_bridge` for anything needing per-track analysis JSON, stems, a scored and
+  explained KB-grounded transition recommendation, a fast 15–30s audition, or backing `ui/server.py`.
+  **New work goes here.**
+* Use `run_pipeline.py` / `structure_detector.py` / `generate_mixing_plan.py` only for the legacy
+  end-to-end batch mix over a whole `songs/` setlist (producing `output/mix.mp3`), or when debugging
+  that older librosa/GPT-4o chain itself.
+
+**REST surface** (`uvicorn ui.server:app --reload`) — all ids are content hashes (`sha256(bytes)[:16]`,
+so re-uploading identical bytes is idempotent) and all blobs live under the gitignored `cache/`:
+`POST/GET /api/tracks`, `GET /api/tracks/{id}/analysis`, `POST /api/tracks/{id}/separate`,
+`GET /api/recipes`, `POST /api/match`, `POST /api/preview`, `GET /api/audio/tracks/{id}`,
+`GET /api/audio/previews/{filename}`, `POST/GET /api/samples` + `GET /api/samples/{id}`
+(user-uploaded sampler one-shots → `cache/samples/`), `POST /api/recordings` +
+`GET /api/recordings/{id}` (MediaRecorder captures of live console mixes → `cache/recordings/`).
+
+```bash
+# Test suite (112+ tests); -m "not slow" skips the Demucs separation tests
+.venv\Scripts\python.exe -m pytest tests/ -q -m "not slow"
 ```
 
 ---

@@ -9,20 +9,27 @@ Run with:
 from __future__ import annotations
 
 import hashlib
+import json
+import mimetypes
 import shutil
 import uuid
 from pathlib import Path
 from typing import Dict, Optional
 
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from music_brain.analyzer import analyze as analyze_track
-from music_brain.config import CACHE_DIR, ROOT_DIR
+from music_brain.config import (
+    CACHE_DIR,
+    RECORDINGS_CACHE_DIR,
+    ROOT_DIR,
+    SAMPLES_CACHE_DIR,
+)
 from music_brain.knowledge_parser import KnowledgeParser
-from music_brain.recipe_matcher import RecipeMatcher, TransitionCandidate
+from music_brain.recipe_matcher import RecipeMatcher
 from music_brain.stem_service import separate as separate_stems
 from music_brain.transition_renderer import render_preview
 
@@ -54,6 +61,59 @@ def _track_path(track_id: str) -> Path:
     if path is None or not path.exists():
         raise HTTPException(status_code=404, detail=f"Unknown track_id: {track_id}")
     return path
+
+
+# --- Sampler one-shots & mix recordings (content-addressed blob storage) -------
+# Same content-hash convention as /api/tracks: sha256(bytes)[:16] is the id, so
+# re-uploading the identical blob is idempotent. Unlike tracks these are never
+# analyzed — they're just stored and streamed back.
+
+SAMPLE_LABELS_FILE = SAMPLES_CACHE_DIR / "_labels.json"
+
+_samples: Dict[str, Path] = {}
+_sample_labels: Dict[str, str] = {}
+_recordings: Dict[str, Path] = {}
+
+
+def _load_blob_registry(directory: Path, registry: Dict[str, Path]) -> None:
+    for path in directory.glob("*"):
+        if path.is_file() and not path.name.startswith("_"):
+            registry[path.stem] = path
+
+
+def _load_sample_labels() -> None:
+    if SAMPLE_LABELS_FILE.exists():
+        try:
+            _sample_labels.update(json.loads(SAMPLE_LABELS_FILE.read_text(encoding="utf-8")))
+        except (json.JSONDecodeError, OSError):
+            pass
+
+
+def _save_sample_labels() -> None:
+    SAMPLE_LABELS_FILE.write_text(json.dumps(_sample_labels, indent=2), encoding="utf-8")
+
+
+_load_blob_registry(SAMPLES_CACHE_DIR, _samples)
+_load_blob_registry(RECORDINGS_CACHE_DIR, _recordings)
+_load_sample_labels()
+
+
+def _media_type_for(path: Path) -> str:
+    # mimetypes maps .webm to video/webm; MediaRecorder blobs here are audio-only.
+    if path.suffix.lower() in (".webm", ".opus"):
+        return "audio/webm"
+    return mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+
+
+async def _store_blob(file: UploadFile, directory: Path, registry: Dict[str, Path],
+                      default_suffix: str) -> tuple[str, Path]:
+    suffix = Path(file.filename or "").suffix or default_suffix
+    contents = await file.read()
+    blob_id = hashlib.sha256(contents).hexdigest()[:16]
+    dest = directory / f"{blob_id}{suffix}"
+    dest.write_bytes(contents)
+    registry[blob_id] = dest
+    return blob_id, dest
 
 
 class MatchRequest(BaseModel):
@@ -122,27 +182,16 @@ def post_preview(req: PreviewRequest):
 
     track_a = analyze_track(track_a_path)
     track_b = analyze_track(track_b_path)
-    candidates = _matcher.match(track_a, track_b, top_n=28)
 
-    if req.recipe:
-        candidate = next((c for c in candidates if c.recipe.name == req.recipe), None)
-        if candidate is None:
-            recipe = _knowledge.get(req.recipe)
-            if recipe is None:
-                raise HTTPException(status_code=400, detail=f"Unknown recipe: {req.recipe}")
-            candidate = TransitionCandidate(
-                recipe=recipe, score=0.0,
-                a_time=req.a_time if req.a_time is not None else (candidates[0].a_time if candidates else 0.0),
-                b_time=req.b_time if req.b_time is not None else (candidates[0].b_time if candidates else 0.0),
-                camelot_score=0.0, bpm_score=0.0, phrase_score=0.0, vocal_penalty=0.0,
-                explanation=f"Manually requested recipe: {req.recipe}",
-            )
-    elif candidates:
-        candidate = candidates[0]
-    else:
-        raise HTTPException(status_code=400, detail="No transition candidates found for this pair")
+    try:
+        candidate = _matcher.resolve_candidate(
+            track_a, track_b,
+            recipe_name=req.recipe, a_time=req.a_time, b_time=req.b_time,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
-    output_filename = f"preview_{req.track_a_id}_{req.track_b_id}_{candidate.recipe.slug}.mp3"
+    output_filename = f"preview_{req.track_a_id}_{req.track_b_id}_{candidate.recipe.slug}_{int(candidate.a_time)}_{int(candidate.b_time)}.mp3"
     output_path = CACHE_DIR / "previews" / output_filename
     result = render_preview(
         track_a_path, track_b_path, candidate,
@@ -152,6 +201,8 @@ def post_preview(req: PreviewRequest):
         "recipe": candidate.recipe.name,
         "explanation": candidate.explanation,
         "score": candidate.score,
+        "a_time": candidate.a_time,  # actual (phrase-snapped) point used, for the UI to show where it landed
+        "b_time": candidate.b_time,
         "audio_url": f"/api/audio/previews/{output_filename}",
         "duration_seconds": result.duration_seconds,
         "render_time_seconds": result.render_time_seconds,
@@ -165,6 +216,57 @@ def get_preview_audio(filename: str):
     if not path.exists():
         raise HTTPException(status_code=404, detail="Preview not found")
     return FileResponse(path, media_type="audio/mpeg")
+
+
+@app.post("/api/samples")
+async def upload_sample(file: UploadFile, label: Optional[str] = Form(default=None)):
+    """Uploads a custom one-shot for the console's sampler pad grid."""
+    sample_id, dest = await _store_blob(file, SAMPLES_CACHE_DIR, _samples, ".wav")
+    resolved_label = label or Path(file.filename or dest.name).stem
+    _sample_labels[sample_id] = resolved_label
+    _save_sample_labels()
+    return {
+        "sample_id": sample_id,
+        "url": f"/api/samples/{sample_id}",
+        "label": resolved_label,
+    }
+
+
+@app.get("/api/samples")
+def list_samples():
+    return {
+        "samples": [
+            {
+                "sample_id": sid,
+                "label": _sample_labels.get(sid, path.stem),
+                "url": f"/api/samples/{sid}",
+            }
+            for sid, path in _samples.items()
+        ]
+    }
+
+
+@app.get("/api/samples/{sample_id}")
+def get_sample_audio(sample_id: str):
+    path = _samples.get(sample_id)
+    if path is None or not path.exists():
+        raise HTTPException(status_code=404, detail=f"Unknown sample_id: {sample_id}")
+    return FileResponse(path, media_type=_media_type_for(path))
+
+
+@app.post("/api/recordings")
+async def upload_recording(file: UploadFile):
+    """Stores a MediaRecorder capture of a live console mix (webm/opus)."""
+    recording_id, _ = await _store_blob(file, RECORDINGS_CACHE_DIR, _recordings, ".webm")
+    return {"recording_id": recording_id, "url": f"/api/recordings/{recording_id}"}
+
+
+@app.get("/api/recordings/{recording_id}")
+def get_recording_audio(recording_id: str):
+    path = _recordings.get(recording_id)
+    if path is None or not path.exists():
+        raise HTTPException(status_code=404, detail=f"Unknown recording_id: {recording_id}")
+    return FileResponse(path, media_type=_media_type_for(path))
 
 
 @app.get("/api/audio/tracks/{track_id}")

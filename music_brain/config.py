@@ -16,6 +16,8 @@ CACHE_DIR = ROOT_DIR / "cache"
 STEMS_CACHE_DIR = CACHE_DIR / "stems"
 ANALYSIS_CACHE_DIR = CACHE_DIR / "analysis"
 PREVIEWS_CACHE_DIR = CACHE_DIR / "previews"
+SAMPLES_CACHE_DIR = CACHE_DIR / "samples"        # user-uploaded sampler one-shots
+RECORDINGS_CACHE_DIR = CACHE_DIR / "recordings"  # MediaRecorder captures of live console mixes
 
 # Acoustic thresholds referenced by DJ/04 - Core Techniques/EQ & Frequency Management.md
 SUB_BASS_CROSSOVER_HZ = 120
@@ -33,5 +35,8 @@ BPM_RAMP_PCT = 0.06
 # Demucs model default (used by stem_service in Phase 2)
 DEMUCS_MODEL = "htdemucs_ft"
 
-for _dir in (STEMS_CACHE_DIR, ANALYSIS_CACHE_DIR, PREVIEWS_CACHE_DIR):
+for _dir in (
+    STEMS_CACHE_DIR, ANALYSIS_CACHE_DIR, PREVIEWS_CACHE_DIR,
+    SAMPLES_CACHE_DIR, RECORDINGS_CACHE_DIR,
+):
     _dir.mkdir(parents=True, exist_ok=True)

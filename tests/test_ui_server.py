@@ -107,3 +107,95 @@ def test_track_audio_download():
     track_id = _upload(SAMPLE_A)
     res = client.get(f"/api/audio/tracks/{track_id}")
     assert res.status_code == 200
+
+
+# --- Sampler one-shots & mix recordings ---------------------------------------
+# These endpoints are content-addressed blob storage, not analysis: arbitrary
+# bytes are enough, no decodable audio needed.
+
+SAMPLE_BYTES = b"RIFF\x00\x00\x00\x00WAVEfake-one-shot-payload"
+RECORDING_BYTES = b"\x1a\x45\xdf\xa3fake-webm-mix-recording"
+
+
+def _upload_sample(payload: bytes, filename: str = "kick.wav", label=None) -> dict:
+    data = {"label": label} if label is not None else None
+    res = client.post(
+        "/api/samples",
+        files={"file": (filename, payload, "audio/wav")},
+        data=data,
+    )
+    assert res.status_code == 200
+    return res.json()
+
+
+def test_upload_sample_returns_id_and_url():
+    payload = _upload_sample(SAMPLE_BYTES, label="Kick 01")
+    assert isinstance(payload["sample_id"], str) and len(payload["sample_id"]) > 0
+    assert payload["url"] == f"/api/samples/{payload['sample_id']}"
+    assert payload["label"] == "Kick 01"
+
+
+def test_upload_sample_without_label_falls_back_to_filename():
+    payload = _upload_sample(b"unlabeled-one-shot", filename="clap.wav")
+    assert payload["label"] == "clap"
+
+
+def test_upload_same_sample_twice_returns_same_id():
+    id1 = _upload_sample(SAMPLE_BYTES)["sample_id"]
+    id2 = _upload_sample(SAMPLE_BYTES)["sample_id"]
+    assert id1 == id2  # content-hashed sample_id
+
+
+def test_list_samples_includes_uploaded():
+    payload = _upload_sample(SAMPLE_BYTES, label="Kick 01")
+    res = client.get("/api/samples")
+    assert res.status_code == 200
+    entry = next(s for s in res.json()["samples"] if s["sample_id"] == payload["sample_id"])
+    assert entry["label"] == "Kick 01"
+    assert entry["url"] == payload["url"]
+
+
+def test_sample_download_round_trips_bytes():
+    payload = _upload_sample(SAMPLE_BYTES)
+    res = client.get(payload["url"])
+    assert res.status_code == 200
+    assert res.content == SAMPLE_BYTES
+
+
+def test_sample_download_unknown_id_404():
+    res = client.get("/api/samples/doesnotexist")
+    assert res.status_code == 404
+
+
+def _upload_recording(payload: bytes, filename: str = "mix.webm") -> dict:
+    res = client.post(
+        "/api/recordings",
+        files={"file": (filename, payload, "audio/webm")},
+    )
+    assert res.status_code == 200
+    return res.json()
+
+
+def test_upload_recording_returns_id_and_url():
+    payload = _upload_recording(RECORDING_BYTES)
+    assert isinstance(payload["recording_id"], str) and len(payload["recording_id"]) > 0
+    assert payload["url"] == f"/api/recordings/{payload['recording_id']}"
+
+
+def test_upload_same_recording_twice_returns_same_id():
+    id1 = _upload_recording(RECORDING_BYTES)["recording_id"]
+    id2 = _upload_recording(RECORDING_BYTES)["recording_id"]
+    assert id1 == id2  # content-hashed recording_id
+
+
+def test_recording_download_round_trips_bytes():
+    payload = _upload_recording(RECORDING_BYTES)
+    res = client.get(payload["url"])
+    assert res.status_code == 200
+    assert res.content == RECORDING_BYTES
+    assert res.headers["content-type"] == "audio/webm"
+
+
+def test_recording_download_unknown_id_404():
+    res = client.get("/api/recordings/doesnotexist")
+    assert res.status_code == 404

@@ -10,6 +10,7 @@ from music_brain.recipe_matcher import (
     camelot_distance_score,
     find_entry_candidates,
     find_exit_candidates,
+    nearest_phrase_boundary,
     vocal_overlap_penalty,
 )
 
@@ -28,7 +29,7 @@ def _track(
         bpm=bpm,
         beat_times=[],
         downbeat_times=[],
-        phrase_boundaries_8bar=phrase_boundaries or [0.0, 15.0, 30.0, 45.0, 200.0, 215.0],
+        phrase_boundaries_8bar=[0.0, 15.0, 30.0, 45.0, 200.0, 215.0] if phrase_boundaries is None else phrase_boundaries,
         phrase_boundaries_16bar=[],
         key=KeyEstimate(camelot=camelot, key_name="A Minor", is_major=False, confidence=0.9),
         energy_curve=[],
@@ -181,3 +182,95 @@ def test_candidate_to_dict_is_json_serializable():
     a, b = _track(), _track(bpm=129.0)
     for candidate in matcher.match(a, b):
         json.dumps(candidate.to_dict())
+
+
+# --- Phrase-boundary snapping for manually-picked points --------------------
+
+def test_nearest_phrase_boundary_snaps_to_closest():
+    track = _track(phrase_boundaries=[0.0, 30.0, 60.0, 90.0])
+    assert nearest_phrase_boundary(track, 28.0) == 30.0
+    assert nearest_phrase_boundary(track, 61.0) == 60.0
+
+
+def test_nearest_phrase_boundary_falls_back_when_no_boundaries():
+    track = _track(phrase_boundaries=[])
+    assert nearest_phrase_boundary(track, 42.0) == 42.0
+
+
+# --- score_pair / resolve_candidate: the manual-override bug fix -----------
+
+def test_score_pair_raises_on_unknown_recipe(matcher: RecipeMatcher):
+    a, b = _track(), _track()
+    with pytest.raises(ValueError):
+        matcher.score_pair("Not A Recipe", a, 30.0, b, 0.0)
+
+
+def test_score_pair_snaps_given_times_to_phrase_boundaries(matcher: RecipeMatcher):
+    a = _track(phrase_boundaries=[0.0, 15.0, 30.0, 45.0, 200.0, 215.0])
+    b = _track(phrase_boundaries=[0.0, 15.0, 30.0])
+    candidate = matcher.score_pair("Bass Swap", a, 28.0, b, 2.0, snap_to_phrase=True)
+    assert candidate.a_time == 30.0
+    assert candidate.b_time == 0.0
+
+
+def test_score_pair_can_skip_snapping(matcher: RecipeMatcher):
+    a = _track(phrase_boundaries=[0.0, 30.0])
+    candidate = matcher.score_pair("Bass Swap", a, 28.0, a, 28.0, snap_to_phrase=False)
+    assert candidate.a_time == 28.0
+
+
+def test_resolve_candidate_no_args_uses_ai_top_match(matcher: RecipeMatcher):
+    a, b = _track(bpm=128.0, camelot="8B"), _track(bpm=129.0, camelot="8B")
+    resolved = matcher.resolve_candidate(a, b)
+    top_match = matcher.match(a, b, top_n=1)[0]
+    assert resolved.recipe.name == top_match.recipe.name
+    assert resolved.a_time == top_match.a_time
+
+
+def test_resolve_candidate_recipe_only_uses_ai_points_for_that_recipe(matcher: RecipeMatcher):
+    a, b = _track(bpm=128.0, camelot="8B"), _track(bpm=129.0, camelot="8B")
+    resolved = matcher.resolve_candidate(a, b, recipe_name="Echo Out")
+    all_matches = {c.recipe.name: c for c in matcher.match(a, b, top_n=28)}
+    assert resolved.a_time == all_matches["Echo Out"].a_time
+    assert resolved.b_time == all_matches["Echo Out"].b_time
+
+
+def test_resolve_candidate_manual_time_overrides_even_when_recipe_already_matched(matcher: RecipeMatcher):
+    """The exact bug this fixes: picking a recipe that the AI already
+    scored (true for virtually every recipe, since match() covers all 28)
+    must NOT silently discard a user-supplied manual time."""
+    a = _track(bpm=128.0, camelot="8B", phrase_boundaries=[0.0, 15.0, 30.0, 45.0, 100.0, 215.0])
+    b = _track(bpm=129.0, camelot="8B", phrase_boundaries=[0.0, 15.0, 30.0])
+
+    ai_default = matcher.resolve_candidate(a, b, recipe_name="Bass Swap")
+    manual = matcher.resolve_candidate(a, b, recipe_name="Bass Swap", a_time=100.0)
+
+    assert manual.a_time == 100.0  # the manual point, snapped, not discarded
+    assert manual.a_time != ai_default.a_time
+    assert manual.b_time == ai_default.b_time  # b_time wasn't overridden, so it keeps the AI default
+
+
+def test_resolve_candidate_partial_override_keeps_other_ai_default(matcher: RecipeMatcher):
+    a = _track(bpm=128.0, camelot="8B", phrase_boundaries=[0.0, 15.0, 30.0, 45.0, 200.0, 215.0])
+    b = _track(bpm=129.0, camelot="8B", phrase_boundaries=[0.0, 15.0, 30.0])
+
+    resolved = matcher.resolve_candidate(a, b, recipe_name="Bass Swap", b_time=15.0)
+    ai_default = matcher.resolve_candidate(a, b, recipe_name="Bass Swap")
+
+    assert resolved.b_time == 15.0
+    assert resolved.a_time == ai_default.a_time
+
+
+def test_resolve_candidate_manual_times_without_recipe_uses_top_recipe(matcher: RecipeMatcher):
+    # a_time=100.0 has no exact boundary on track A ([0, 15, 30, 45, 200, 215]);
+    # it snaps to the *nearest* one (45.0, distance 55, beats 200.0's distance 100) --
+    # this is the expected snap-to-phrase behavior, not a discarded override.
+    a = _track(bpm=128.0, camelot="8B", phrase_boundaries=[0.0, 15.0, 30.0, 45.0, 200.0, 215.0])
+    b = _track(bpm=129.0, camelot="8B", phrase_boundaries=[0.0, 15.0, 30.0])
+
+    resolved = matcher.resolve_candidate(a, b, a_time=100.0, b_time=15.0)
+    top_match = matcher.match(a, b, top_n=1)[0]
+
+    assert resolved.recipe.name == top_match.recipe.name
+    assert resolved.a_time == 45.0
+    assert resolved.b_time == 15.0

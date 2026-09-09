@@ -1,15 +1,45 @@
 // AI Music Brain — minimal interactive workbench frontend.
 // Uploads two tracks, renders dual waveforms, requests AI transition
-// suggestions, and plays back rendered previews (spec 1.6 / 3.8).
+// suggestions, and plays back rendered previews (spec 1.6 / 3.8). Also
+// supports manually clicking a rough point on each waveform and picking
+// any of the 28 recipes yourself (spec 5: pick points -> pick effect ->
+// render), rather than only accepting the AI's own suggestions.
 
-const state = { trackA: null, trackB: null };
+const state = { trackA: null, trackB: null, aTime: null, bTime: null };
 
-const waveformA = WaveSurfer.create({ container: "#waveform-a", waveColor: "#6c5ce7", progressColor: "#a29bfe", height: 100 });
-const waveformB = WaveSurfer.create({ container: "#waveform-b", waveColor: "#00b894", progressColor: "#55efc4", height: 100 });
+// Stacked A-over-B lanes sharing one viewport. autoCenter/autoScroll mean that
+// once you zoom past "fit the whole track", the playhead parks near the centre
+// of its lane and the waveform scrolls underneath it — the fixed-centre-needle
+// feel, without giving up WaveSurfer's click-to-seek and Regions trim handles.
+const waveformA = WaveSurfer.create({
+  container: "#waveform-a",
+  waveColor: "#00838d",
+  progressColor: "#00f0ff",
+  cursorColor: "#dbfcff",
+  cursorWidth: 2,
+  height: 84,
+  autoCenter: true,
+  autoScroll: true,
+});
+const waveformB = WaveSurfer.create({
+  container: "#waveform-b",
+  waveColor: "#8f3305",
+  progressColor: "#ff5708",
+  cursorColor: "#ffdbcf",
+  cursorWidth: 2,
+  height: 84,
+  autoCenter: true,
+  autoScroll: true,
+});
 
 const statusEl = document.getElementById("status");
 const suggestBtn = document.getElementById("suggest-btn");
 const renderBtn = document.getElementById("render-btn");
+const recipeSelect = document.getElementById("recipe-select");
+const manualPreviewBtn = document.getElementById("manual-preview-btn");
+const clearPointsBtn = document.getElementById("clear-points-btn");
+const pointAEl = document.getElementById("point-a");
+const pointBEl = document.getElementById("point-b");
 const candidatesEl = document.getElementById("candidates");
 const previewSection = document.getElementById("preview-player");
 const previewAudio = document.getElementById("preview-audio");
@@ -19,23 +49,97 @@ function setStatus(text) {
   statusEl.textContent = text;
 }
 
-function maybeEnableSuggest() {
-  suggestBtn.disabled = !(state.trackA && state.trackB);
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = (seconds % 60).toFixed(1);
+  return `${m}:${s.padStart(4, "0")}`;
 }
+
+function updatePointReadouts() {
+  pointAEl.innerHTML = state.aTime === null
+    ? "Exit point: <em>not set — AI will pick one</em>"
+    : `Exit point: ${formatTime(state.aTime)}`;
+  pointBEl.innerHTML = state.bTime === null
+    ? "Entry point: <em>not set — AI will pick one</em>"
+    : `Entry point: ${formatTime(state.bTime)}`;
+}
+
+function bothTracksLoaded() {
+  return Boolean(state.trackA && state.trackB);
+}
+
+function refreshControlAvailability() {
+  const ready = bothTracksLoaded();
+  suggestBtn.disabled = !ready;
+  recipeSelect.disabled = !ready;
+  manualPreviewBtn.disabled = !ready;
+  clearPointsBtn.disabled = !ready;
+}
+
+async function loadRecipeOptions() {
+  const res = await fetch("/api/recipes");
+  const data = await res.json();
+  data.recipes
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .forEach((recipe) => {
+      const opt = document.createElement("option");
+      opt.value = recipe.name;
+      opt.textContent = recipe.name;
+      recipeSelect.appendChild(opt);
+    });
+}
+loadRecipeOptions();
+
+// Buffers decoded here and handed to the deck engine (see below).
+window.decodedBuffers = { a: null, b: null };
+
+// The single load path for a deck. Both the file picker (fresh upload) and the
+// track browser (an already-uploaded track streamed back from the server) end
+// up here, so a deck populates identically either way: waveform, analysis,
+// BPM, key, beat grid, hot-cue markers and trim region.
+//
+// We decode the audio ourselves with Web Audio and hand WaveSurfer the channel
+// data + duration, instead of letting it wait on an <audio> element. The deck
+// engine plays through AudioBufferSourceNode, so that media element was never
+// used for playback -- decoding once here is both faster and avoids the
+// browser deferring media loads (e.g. in a backgrounded tab).
+async function loadIntoDeck(deckLetter, trackId, displayName, blob) {
+  const key = deckLetter === "a" ? "trackA" : "trackB";
+  state[key] = trackId;
+
+  const titleEl = document.getElementById(`title-${deckLetter}`);
+  if (titleEl) titleEl.textContent = displayName;
+
+  const waveform = deckLetter === "a" ? waveformA : waveformB;
+  const objectUrl = URL.createObjectURL(blob);
+
+  try {
+    const audioBuffer = await audioCtx.decodeAudioData(await blob.arrayBuffer());
+    window.decodedBuffers[deckLetter] = audioBuffer;
+    const channels = [];
+    for (let c = 0; c < audioBuffer.numberOfChannels; c++) channels.push(audioBuffer.getChannelData(c));
+    waveform.load(objectUrl, channels, audioBuffer.duration);
+  } catch (e) {
+    // Fall back to WaveSurfer's own decoding if Web Audio can't read the file.
+    window.decodedBuffers[deckLetter] = null;
+    waveform.load(objectUrl);
+  }
+
+  refreshControlAvailability();
+  document.dispatchEvent(new CustomEvent("deck-track-loaded", { detail: { deck: deckLetter, trackId } }));
+}
+window.loadIntoDeck = loadIntoDeck;
 
 async function uploadTrack(file, waveform, which) {
   setStatus(`Uploading ${which}...`);
+  const deckLetter = which === "Track A" ? "a" : "b";
   const form = new FormData();
   form.append("file", file);
   const res = await fetch("/api/tracks", { method: "POST", body: form });
   const data = await res.json();
-  state[which === "Track A" ? "trackA" : "trackB"] = data.track_id;
 
-  const url = URL.createObjectURL(file);
-  waveform.load(url);
-
+  await loadIntoDeck(deckLetter, data.track_id, file.name, file);
   setStatus(`${which} uploaded (${data.track_id}).`);
-  maybeEnableSuggest();
 }
 
 document.getElementById("file-a").addEventListener("change", (e) => {
@@ -44,6 +148,27 @@ document.getElementById("file-a").addEventListener("change", (e) => {
 
 document.getElementById("file-b").addEventListener("change", (e) => {
   if (e.target.files[0]) uploadTrack(e.target.files[0], waveformB, "Track B");
+});
+
+// Click-to-set a rough transition point on each waveform. WaveSurfer v7
+// emits "interaction" with the clicked time in seconds directly.
+waveformA.on("interaction", (newTime) => {
+  state.aTime = newTime;
+  updatePointReadouts();
+  setStatus(`Exit point set on Track A at ${formatTime(newTime)} (will snap to the nearest phrase boundary).`);
+});
+
+waveformB.on("interaction", (newTime) => {
+  state.bTime = newTime;
+  updatePointReadouts();
+  setStatus(`Entry point set on Track B at ${formatTime(newTime)} (will snap to the nearest phrase boundary).`);
+});
+
+clearPointsBtn.addEventListener("click", () => {
+  state.aTime = null;
+  state.bTime = null;
+  updatePointReadouts();
+  setStatus("Cleared manual points — the AI will pick its own again.");
 });
 
 suggestBtn.addEventListener("click", async () => {
@@ -66,26 +191,42 @@ suggestBtn.addEventListener("click", async () => {
       <div class="score">${candidate.score.toFixed(0)}% match</div>
       <p>${candidate.explanation}</p>
     `;
-    card.addEventListener("click", () => previewCandidate(candidate));
+    card.addEventListener("click", () => renderTransition({ recipe: candidate.recipe, useManualPoints: false }));
     candidatesEl.appendChild(card);
   });
 });
 
-async function previewCandidate(candidate) {
-  setStatus(`Rendering preview for ${candidate.recipe}...`);
+manualPreviewBtn.addEventListener("click", () => {
+  renderTransition({ recipe: recipeSelect.value || null, useManualPoints: true });
+});
+
+async function renderTransition({ recipe, useManualPoints }) {
+  const label = recipe || "the AI's top pick";
+  setStatus(`Rendering ${label}${useManualPoints ? " at your points" : ""}...`);
+
+  const body = { track_a_id: state.trackA, track_b_id: state.trackB };
+  if (recipe) body.recipe = recipe;
+  if (useManualPoints) {
+    if (state.aTime !== null) body.a_time = state.aTime;
+    if (state.bTime !== null) body.b_time = state.bTime;
+  }
+
   const res = await fetch("/api/preview", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      track_a_id: state.trackA,
-      track_b_id: state.trackB,
-      recipe: candidate.recipe,
-    }),
+    body: JSON.stringify(body),
   });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    setStatus(`Error: ${err.detail}`);
+    return;
+  }
+
   const data = await res.json();
   previewAudio.src = data.audio_url;
-  previewExplanation.textContent = data.explanation;
+  previewExplanation.textContent = `${data.explanation} (rendered at A=${formatTime(data.a_time)}, B=${formatTime(data.b_time)})`;
   previewSection.hidden = false;
   previewAudio.play();
-  setStatus(`Previewing ${candidate.recipe} (rendered in ${(data.render_time_seconds * 1000).toFixed(0)}ms).`);
+  setStatus(`Previewing ${data.recipe} (rendered in ${(data.render_time_seconds * 1000).toFixed(0)}ms).`);
 }

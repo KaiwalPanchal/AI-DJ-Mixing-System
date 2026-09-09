@@ -55,6 +55,10 @@ DJAITest/
 ├── generate_mixing_plan.py     # GPT-4o transition planning & prompt evaluation engine
 ├── bpm_lookup.py               # Spotify / Librosa BPM & metadata cache
 ├── waveform_visualizer.py      # Audio visualization generator
+├── YouTube_Audio_Downloader/   # Standalone 320kbps YouTube to MP3 audio downloader (yt-dlp)
+│   ├── downloader.py           # Core downloader script (supports -o songs for pipeline library)
+│   ├── run.bat                 # Interactive Windows launcher
+│   └── downloads/              # Default audio download directory
 ├── songs/                      # Local audio library (.mp3 files)
 └── output/                     # Rendered audio mixes (.mp3)
 ```
@@ -154,7 +158,103 @@ Agents working on the codebase (`mixing_engine.py`, `structure_detector.py`, `ge
 
 ---
 
-## 5. Rules for Agents Modifying the Knowledge Base
+## 4b. The Music Brain Package (`music_brain/`) — Agent Entry Point
+
+`music_brain/` is the newer, knowledge-base-grounded engine (BPM/key/beatgrid analysis, Demucs stem
+separation, 28-recipe transition matching, scipy DSP rack, preview rendering). Agents interact with it
+through **`music_brain/agent_bridge.py`**, which is both an importable Python API and a CLI. Every CLI
+command prints structured JSON to stdout — parse stdout, do not scrape logs.
+
+### A. CLI Commands
+```bash
+# Full analysis: BPM, beatgrid, downbeats, Camelot key, phrase boundaries, sections, energy
+python -m music_brain.agent_bridge analyze songs/input.mp3
+
+# Demucs separation (--stems 4 = vocals/drums/bass/other; --stems 2 = vocals/no_vocals, ~2x faster)
+python -m music_brain.agent_bridge separate songs/input.mp3 --stems 4
+
+# Top-N scored & explained transition blueprints for a track pair (A = outgoing, B = incoming)
+python -m music_brain.agent_bridge match songs/input.mp3 songs/input2.mp3 --top-n 3
+
+# Render a transition preview snippet to disk
+python -m music_brain.agent_bridge preview songs/input.mp3 songs/input2.mp3 \
+    --recipe "Bass Swap" --a-time 60 --b-time 10 --seconds 20 --out preview.mp3
+
+# All 28 parsed recipes with tags and acoustic prerequisites
+python -m music_brain.agent_bridge list-recipes
+```
+
+`--a-time` / `--b-time` are **genuine manual overrides**, not hints: the given point wins (snapped to
+the nearest real 8-bar phrase boundary), and any omitted side falls back to the AI's own best guess.
+Omit both and `--recipe` for the AI's own top pick. Never bypass `resolve_candidate()` by re-running a
+match and hoping the manual point survives — that was a real bug (Phase 4.1).
+
+### B. JSON Response Shapes
+| Command | Top-level keys |
+| :--- | :--- |
+| `analyze` | `path`, `duration`, `bpm`, `beat_times[]`, `downbeat_times[]`, `phrase_boundaries_8bar[]`, `phrase_boundaries_16bar[]`, `key` (Camelot), `energy_curve[]`, `energy_times[]`, `sections[]`, `vocal_active_regions[]` |
+| `separate` | `audio_hash`, `model`, `two_stems`, `stems{name: abs_path}`, `cache_dir`, `from_cache` |
+| `match` | `track_a`, `track_b`, `candidates[]` — each with `recipe`, `score` (0–100), `a_time`, `b_time`, `explanation`, plus sub-scores `camelot_score`, `bpm_score`, `phrase_score`, `vocal_penalty` |
+| `preview` | `recipe`, `explanation`, `score`, `output_path`, `duration_seconds`, `render_time_seconds`, `peak_dbfs`, `sample_rate` |
+| `list-recipes` | `recipes[]` — each with `name`, `slug`, `difficulty`, `tags`, `genres`, the 17-part template fields (`what_it_is`, `musical_principle`, `setup`, `steps`, `when_to_use`, `when_not_to_use`, ...), and the auto-tagged prerequisites `requires_stems`, `max_bpm_delta`, `camelot_compatible_only` |
+
+Errors print `{"error": "..."}` and exit non-zero. Python API equivalents (`analyze()`, `separate()`,
+`match()`, `preview()`, `list_recipes()`) return the same dicts — `from music_brain import agent_bridge`.
+
+### C. Which Pipeline Should an Agent Use?
+| Use `music_brain.agent_bridge` when... | Use `run_pipeline.py` / `structure_detector.py` when... |
+| :--- | :--- |
+| You need per-track analysis JSON (key, phrases, sections, energy) | You want the original end-to-end batch mix over a whole `songs/` setlist |
+| You need stems, or a stem-aware transition | You are debugging the legacy librosa detector or the GPT-4o plan generator |
+| You need a scored, explained, KB-grounded transition recommendation | You need `output/mix.mp3` produced by the original 32-micro-step warping engine |
+| You need a fast 15–30s audition of one specific transition | |
+| You are backing the web workbench / DJ console (`ui/server.py`) | |
+
+Rule of thumb: **new work goes through `music_brain`.** The `run_pipeline.py` chain is the legacy
+end-to-end mixer and is kept working, but it is not knowledge-base-grounded the way `music_brain` is.
+
+### D. REST Surface (`ui/server.py`)
+The same capabilities are exposed over HTTP (`uvicorn ui.server:app --reload`). All ids are
+content hashes (`sha256(bytes)[:16]`), so re-uploading the same bytes is idempotent, and all blobs
+live under `cache/` (gitignored):
+`POST/GET /api/tracks`, `GET /api/tracks/{id}/analysis`, `POST /api/tracks/{id}/separate`,
+`GET /api/recipes`, `POST /api/match`, `POST /api/preview`, `GET /api/audio/tracks/{id}`,
+`GET /api/audio/previews/{filename}`, `POST/GET /api/samples` + `GET /api/samples/{id}`
+(user-uploaded sampler one-shots → `cache/samples/`), and `POST /api/recordings` +
+`GET /api/recordings/{id}` (MediaRecorder captures of live console mixes → `cache/recordings/`).
+
+---
+
+## 5. Audio Acquisition: YouTube to MP3 Downloader (`YouTube_Audio_Downloader/`)
+
+The repository includes a dedicated high-fidelity audio extraction tool located at `YouTube_Audio_Downloader/`. Agents should use this tool when the user provides YouTube links or requests new tracks to be downloaded for the mixing pipeline.
+
+### A. Role in the Pipeline
+The DJ mixing engine requires high-quality `.mp3` audio files in `./songs/` to extract librosa features, detect downbeats, and perform harmonic alignment. The downloader ensures:
+* **Max Audio Bitrate:** Automatically selects `bestaudio/best` and encodes to **320 kbps CBR MP3** via `ffmpeg`.
+* **Metadata & Artwork:** Embeds ID3v2 tags (title, artist, release date) and high-res cover art.
+* **Direct Pipeline Feeding:** Saves audio straight to `./songs/` so `run_pipeline.py` or `structure_detector.py` can immediately process them.
+
+### B. Execution Commands for Agents
+```bash
+# Download one or more YouTube videos directly into the pipeline library
+python YouTube_Audio_Downloader/downloader.py -o songs "<youtube_url_1>" "<youtube_url_2>"
+
+# Download from a batch text file of URLs
+python YouTube_Audio_Downloader/downloader.py -o songs --file links.txt
+
+# Download a single video without downloading the rest of its playlist
+python YouTube_Audio_Downloader/downloader.py -o songs --no-playlist "<playlist_item_url>"
+```
+
+### C. Agent Usage Protocol
+1. When a user provides YouTube links, run `python YouTube_Audio_Downloader/downloader.py -o songs "<url>"`.
+2. Verify the downloaded `.mp3` file appears in `./songs/`.
+3. Proceed to execute the mixing pipeline stages (`python run_pipeline.py` or individual stage modules).
+
+---
+
+## 6. Rules for Agents Modifying the Knowledge Base
 
 When adding or updating notes inside `DJ/`, agents must follow these rules:
 
@@ -175,10 +275,12 @@ When adding or updating notes inside `DJ/`, agents must follow these rules:
 
 ---
 
-## 6. Verification & Health Checks
+## 7. Verification & Health Checks
 
-Agents can verify the health of the vault by checking:
-* **File count:** All 78+ notes present in `./DJ/`.
+Agents can verify the health of the repository and vault by checking:
+* **Audio Library:** Tracks present in `./songs/`.
+* **Audio Downloader:** `YouTube_Audio_Downloader/downloader.py` and `run.bat` present.
+* **Vault File count:** All 78+ notes present in `./DJ/`.
 * **Configuration:** `.obsidian/app.json`, `.obsidian/core-plugins.json`, and `.obsidian/appearance.json` exist.
 * **Vault Registration:** `C:\Users\kaiwa\Documents\DJAITest` registered in `%APPDATA%\obsidian\obsidian.json`.
 * **Git Status:** `.obsidian/` and `DJ/` tracked locally.
