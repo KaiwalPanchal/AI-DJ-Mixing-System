@@ -6,6 +6,9 @@ songs/
 extra/
 output/
 notes/
+cache/
+.pytest_tmp/
+.pytest_cache/
 # mix.mp3
 # analyzed_setlist.json
 # mixing_plan.json

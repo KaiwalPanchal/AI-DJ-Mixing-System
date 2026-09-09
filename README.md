@@ -221,8 +221,60 @@ AI-DJ-Mixing-System/
 ├── test_improvements.py            # ✅ Test suite for 7 features
 ├── requirements.txt                # 📦 Python dependencies
 ├── .env                            # 🔑 API keys (create this!)
+│
+├── DJ/                              # 📚 Ground-truth DJ knowledge base (Obsidian vault)
+│   └── 05 - Transition Cookbook/  #    28 standardized transition recipes
+│
+├── music_brain/                    # 🧠 AI Music Brain package (interactive workbench engine)
+│   ├── knowledge_parser.py        # Parses DJ/05 - Transition Cookbook/ into TransitionRecipe objects
+│   ├── analyzer.py                # BPM, beatgrid, Camelot key, structure, vocal presence (librosa)
+│   ├── stem_service.py            # Demucs 4-stem/2-stem separation with disk caching
+│   ├── recipe_matcher.py          # Scores/ranks the 28 recipes for a track pair, with explanations
+│   ├── dsp_rack.py                 # 3-band EQ, Linkwitz-Riley crossover, filter sweeps, delay, reverb, limiter
+│   ├── transition_renderer.py     # Renders 15-30s previews and full master mixes
+│   └── agent_bridge.py             # CLI + Python API for coding agents (JSON in/out)
+│
+├── ui/                              # 🖥️ Interactive web workbench
+│   ├── server.py                   # FastAPI backend (upload, analyze, match, preview, render)
+│   └── static/                     # Dual-waveform frontend (Wavesurfer.js)
+│
+├── tests/                           # ✅ pytest suite for music_brain/ and ui/
 └── README.md                       # 📖 This file
 ```
+
+---
+
+## 🧠 AI Music Brain: Interactive Transition Workbench
+
+Alongside the automated `run_pipeline.py` flow above, this repo also includes the **AI Music Brain** — an interactive workbench (spec: `MUSIC_BRAIN_IMPLEMENTATION_PROMPT.md`) for exploring transitions between two tracks by hand, grounded in the 28 recipes documented in `DJ/05 - Transition Cookbook/` rather than a generic crossfade.
+
+### What it does
+
+1. Load two tracks in the web UI (or via the CLI/Python API).
+2. `analyzer.py` extracts BPM, beatgrid, downbeats, 8/16-bar phrase boundaries, Camelot key, energy curve, and structural sections (intro/verse/breakdown/drop/outro).
+3. `recipe_matcher.py` scores all 28 transition recipes against that pair — Camelot key distance, BPM compatibility, phrase-boundary alignment, and vocal-collision risk — and returns the top 3 with plain-English explanations.
+4. `transition_renderer.py` renders an instant 15-30s preview of the chosen recipe (real DSP: sub-bass hand-off for Bass Swap, tempo-synced echo throw for Echo Out, hard cuts, filter sweeps — not a naive linear crossfade).
+5. `stem_service.py` can separate either track into Demucs stems (vocals/drums/bass/other) for stem-based recipes (Acapella Overlay, Stems Transition, etc.), cached by file hash.
+
+### Running it
+
+```bash
+# Web workbench (dual waveforms, AI suggestions, instant preview)
+uvicorn ui.server:app --reload
+# then open http://127.0.0.1:8000
+
+# CLI / agent bridge (structured JSON in, structured JSON out)
+python -m music_brain.agent_bridge analyze songs/track1.mp3
+python -m music_brain.agent_bridge match songs/track1.mp3 songs/track2.mp3
+python -m music_brain.agent_bridge preview songs/track1.mp3 songs/track2.mp3 --recipe "Bass Swap"
+
+# Test suite
+pytest tests/
+```
+
+**Notes on dependencies:**
+- Demucs stem separation needs `torch`. Install a CUDA build from https://download.pytorch.org/whl/ for GPU acceleration, or the plain PyPI wheel for CPU-only.
+- `dsp_rack.py` was originally speced to use Spotify's `pedalboard`, but its native code segfaulted unconditionally in testing on at least one Windows setup, so it was reimplemented in pure `scipy`/`numpy` — no `pedalboard` dependency.
 
 ---
 
@@ -932,7 +984,13 @@ _Let the AI handle the math. You handle the vibe._ 🎧
 
 ## 📝 Changelog
 
-### Version 3.0 (Latest) - December 2025
+### Version 4.0 (Latest) - September 2026
+- 🧠 **AI Music Brain** — new `music_brain/` package: knowledge-driven transition matching against all 28 recipes in `DJ/05 - Transition Cookbook/`, librosa-based analysis (BPM/key/structure/vocal presence), Demucs stem separation, a pure scipy/numpy DSP rack (3-band EQ, Linkwitz-Riley sub-bass crossover, filter sweeps, delay, reverb, limiter), and an instant preview/full-mix renderer.
+- 🖥️ **Interactive web workbench** — new `ui/` FastAPI app + Wavesurfer.js frontend: upload two tracks, get ranked AI transition suggestions with explanations, preview instantly, render the mix.
+- 🖇️ **Agent bridge** — `python -m music_brain.agent_bridge` CLI + Python API, JSON in/out, for use by coding agents.
+- ✅ **Test suite** — `tests/` pytest suite covering all of the above (103 tests), run against real sample audio and a real Demucs GPU pass.
+
+### Version 3.0 - December 2025
 
 **Major Features:**
 

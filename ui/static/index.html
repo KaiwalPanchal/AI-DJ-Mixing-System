@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Music Brain — DJ Workbench</title>
+  <link rel="stylesheet" href="/style.css" />
+  <script src="https://unpkg.com/wavesurfer.js@7/dist/wavesurfer.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>AI Music Brain</h1>
+    <p class="subtitle">Load two tracks, get AI-suggested DJ transitions, preview instantly, render the mix.</p>
+  </header>
+
+  <main>
+    <section class="deck" id="deck-a">
+      <h2>Track A (outgoing)</h2>
+      <input type="file" id="file-a" accept="audio/*" />
+      <div class="waveform" id="waveform-a"></div>
+      <div class="stem-controls" id="stems-a"></div>
+    </section>
+
+    <section class="deck" id="deck-b">
+      <h2>Track B (incoming)</h2>
+      <input type="file" id="file-b" accept="audio/*" />
+      <div class="waveform" id="waveform-b"></div>
+      <div class="stem-controls" id="stems-b"></div>
+    </section>
+
+    <section class="actions">
+      <button id="suggest-btn" disabled>Suggest Transitions</button>
+      <button id="render-btn" disabled>Render Full Mix</button>
+      <span id="status"></span>
+    </section>
+
+    <section id="candidates"></section>
+
+    <section id="preview-player" hidden>
+      <h2>Preview</h2>
+      <audio id="preview-audio" controls></audio>
+      <p id="preview-explanation"></p>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
