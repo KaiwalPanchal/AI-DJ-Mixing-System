@@ -217,8 +217,16 @@ def combined_engine(user_input, output_path="output/analyzed_setlist.json"):
         print(f"📁 Found {len(all_songs)} songs in library")
         print(f"📝 User request: \"{user_input}\"\n")
         
-        # Step 2: Let OpenAI parse request and select songs directly
-        selected_songs = select_and_order_songs_with_openai(all_songs, user_input)
+        # Step 2: Let Gemini (or fallback to OpenAI) parse request and select songs directly
+        try:
+            import gemini_client
+            if gemini_client.API_KEYS:
+                selected_songs = gemini_client.select_and_order_songs_with_gemini(all_songs, user_input)
+            else:
+                selected_songs = select_and_order_songs_with_openai(all_songs, user_input)
+        except Exception as e:
+            print(f"  [WARN] Gemini selection failed: {e}. Falling back to OpenAI/default.")
+            selected_songs = select_and_order_songs_with_openai(all_songs, user_input)
         
         if not selected_songs:
             print("❌ No songs selected")

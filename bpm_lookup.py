@@ -195,22 +195,33 @@ def refine_bpm(title, artist, audio_file=None):
 
 def get_genre(title, artist):
     """
-    OpenAI lookup for song genre.
+    Lookup for song genre using Gemini (fallback to OpenAI/Unknown).
     """
     try:
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role": "system", "content": "You are a music metadata expert. Respond ONLY with the primary genre (e.g., R&B) from reliable sources. No explanation, no extra text."},
-                {"role": "user", "content": f"What is the primary genre of '{title}' by '{artist}'?"}
-            ],
-            temperature=0.0,
-            max_tokens=10
-        )
-        genre = response.choices[0].message.content.strip()
-        if genre:
-            print(f"Genre for '{title}' by '{artist}': {genre}")
-            return genre
+        import gemini_client
+        if gemini_client.API_KEYS:
+            g, _, _ = gemini_client.get_metadata_with_gemini(title, artist)
+            if g and g != "Unknown":
+                print(f"Genre for '{title}' by '{artist}': {g}")
+                return g
+    except Exception as e:
+        pass
+
+    try:
+        if client is not None:
+            response = client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": "You are a music metadata expert. Respond ONLY with the primary genre (e.g., R&B) from reliable sources. No explanation, no extra text."},
+                    {"role": "user", "content": f"What is the primary genre of '{title}' by '{artist}'?"}
+                ],
+                temperature=0.0,
+                max_tokens=10
+            )
+            genre = response.choices[0].message.content.strip()
+            if genre:
+                print(f"Genre for '{title}' by '{artist}': {genre}")
+                return genre
     except Exception as e:
         print(f"Genre lookup failed for '{title}' by '{artist}': {e}")
     return "Unknown"
@@ -218,24 +229,35 @@ def get_genre(title, artist):
 
 def estimate_key(title, artist):
     """
-    OpenAI lookup for song key and scale.
+    Lookup for song key and scale using Gemini (fallback to OpenAI/C major).
     """
     try:
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role": "system", "content": "You are a music metadata expert. Respond ONLY with 'Key: C Scale: major' format from reliable sources like Tunebat. No extra text."},
-                {"role": "user", "content": f"What is the key and scale of '{title}' by '{artist}'?"}
-            ],
-            temperature=0.0,
-            max_tokens=20
-        )
-        text = response.choices[0].message.content.strip()
-        match = re.search(r'Key: (\w+) Scale: (\w+)', text)
-        if match:
-            key, scale = match.groups()
-            print(f"Key for '{title}' by '{artist}': {key} {scale}")
-            return key, scale
+        import gemini_client
+        if gemini_client.API_KEYS:
+            _, k, s = gemini_client.get_metadata_with_gemini(title, artist)
+            if k:
+                print(f"Key for '{title}' by '{artist}': {k} {s}")
+                return k, s
+    except Exception as e:
+        pass
+
+    try:
+        if client is not None:
+            response = client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": "You are a music metadata expert. Respond ONLY with 'Key: C Scale: major' format from reliable sources like Tunebat. No extra text."},
+                    {"role": "user", "content": f"What is the key and scale of '{title}' by '{artist}'?"}
+                ],
+                temperature=0.0,
+                max_tokens=20
+            )
+            text = response.choices[0].message.content.strip()
+            match = re.search(r'Key: (\w+) Scale: (\w+)', text)
+            if match:
+                key, scale = match.groups()
+                print(f"Key for '{title}' by '{artist}': {key} {scale}")
+                return key, scale
     except Exception as e:
         print(f"Key lookup failed for '{title}' by '{artist}': {e}")
     return "C", "major"

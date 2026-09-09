@@ -412,19 +412,31 @@ def analyze_structure_fast(title, artist, filename, bpm, SONGS_DIR="./songs"):
         }
 
     try:
-        # Step 1: Fast transcription (OpenAI API - no local model)
-        transcript = transcribe_song_fast(client, file_path)
-        has_vocals = bool(transcript.get("text", "").strip())
-        duration = transcript.get("duration", 180.0)
-        segments = transcript.get("segments", [])
-        
         # Step 2: Fast beat extraction with phrase boundaries (only first 90s)
         beats, tempo, phrase_boundaries = extract_beat_times_fast(file_path, max_duration=90)
         beats_str = ", ".join(f"{t:.1f}" for t in beats[:100])  # Only first 100 beats
-        
-        # Step 3: Fast GPT analysis (gpt-4o-mini, segment-level only)
-        result = ask_gpt4o_for_transition_point_fast(segments, beats_str, title, artist, duration)
-        
+
+        duration = 180.0
+        try:
+            import soundfile as sf
+            f_info = sf.info(file_path)
+            duration = f_info.duration
+        except Exception:
+            pass
+
+        # Check if Gemini is available
+        import gemini_client
+        if gemini_client.API_KEYS:
+            result = gemini_client.detect_chorus_with_gemini(file_path, title, artist, duration=duration)
+            has_vocals = result.get("has_vocals", True)
+        else:
+            # Fallback to OpenAI Whisper
+            transcript = transcribe_song_fast(client, file_path)
+            has_vocals = bool(transcript.get("text", "").strip())
+            duration = transcript.get("duration", 180.0)
+            segments = transcript.get("segments", [])
+            result = ask_gpt4o_for_transition_point_fast(segments, beats_str, title, artist, duration)
+
         # Step 3.5: Add energy curve analysis
         print("  Analyzing energy curve...")
         energy_data = analyze_energy_curve(file_path, max_duration=120)
