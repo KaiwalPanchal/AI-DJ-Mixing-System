@@ -114,8 +114,10 @@ not gaps to fill:
   Drop Swap, Filter Transition, Echo Out, Quick Cut, and Hard Cut schedule against the Web Audio clock;
   a manual trusted control move cancels remaining automation. It still needs browser/audio QA, a visual
   mix corridor, emergency recovery, and broader recipe coverage.
-- **Set-log download:** ⚠️ Stopping a browser recording now also offers a `djset-v1` JSON download with
-  recording metadata and captured control/automation events. Backend persistence, Obsidian export, and
-  replay are not implemented.
+- **Set-log download and archive:** ⚠️ Stopping a browser recording offers a `djset-v1` JSON download with
+  recording metadata and captured control/automation events. The backend validates and caches submitted logs
+  with an Obsidian Markdown export; browser-side replay and richer journey capture are not implemented.
+- **Configured local library scan:** ✅ `DJ_LIBRARY_DIRS` is a server-side semicolon-separated allowlist;
+  `POST /api/library/scan` discovers supported audio files safely and makes them available to the browser.
 - **Render-loop optimization:** ✅ Overview nodes and readouts are cached/dirty-checked, and overview
   updates use compositor transforms. The AudioContext requests interactive latency.

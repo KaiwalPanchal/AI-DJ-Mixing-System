@@ -11,16 +11,22 @@ Implementation resumed on 2026-09-10. This document records the completed founda
 - Added an in-console Live Transition Maker strip. Selecting an AI recommendation enables an arm/cancel flow that schedules Bass Swap, Drop Swap, Filter Transition, Echo Out, Quick Cut, and Hard Cut actions against the Web Audio clock. Manual trusted control movement cancels the remaining automated run.
 - Added downloadable `djset-v1` JSON beside a browser recording. It currently contains recording metadata and the captured control/automation event stream.
 - Installed the Playwright CLI runtime through `npx` (`1.57.0`) for upcoming Chromium browser checks; no Playwright project tests or browser binary were added yet.
+- Added an allowlisted local-library scanner. `DJ_LIBRARY_DIRS` accepts semicolon-separated server-side paths;
+  `POST /api/library/scan` indexes supported audio files without accepting paths from the browser.
+- Added strict `djset-v1` validation and local archive endpoints. `POST /api/set-logs` stores validated JSON
+  and an Obsidian-ready Markdown export under `data/cache/set_logs/`.
 
 ## Verification completed
 
 - `node --check` passes for all changed browser JavaScript files, including the new `automation.js`.
+- Focused tests for library scanning, set-log validation/export, and set-log API pass: `11 passed`.
 - The existing Python test run was started twice. It reached `58%` with no reported failures but did not complete within the command capture window; it must be rerun to a final result before treating the work as verified.
 - No live browser session, audio listening pass, or screenshot capture has yet been performed.
 
 ## Important follow-up before using the new live controls
 
-- Add automated tests and a Chromium Playwright harness before relying on the Live Transition Maker.
+- Playwright config and smoke tests now exist, but Chromium installation/test execution is intentionally deferred
+  to the next agent.
 - Exercise the runner with real loaded tracks: `WaveSurfer` interaction-event modifier propagation needs browser confirmation.
 - Confirm in a live browser recording that the initial `recording-start` event is present in the exported JSON.
 - The current set log is download-only. Server persistence, Obsidian Markdown export/import replay, transition summaries, and recommendation provenance are still unimplemented.
@@ -28,9 +34,9 @@ Implementation resumed on 2026-09-10. This document records the completed founda
 
 ## Roadmap still outstanding
 
-1. Browser test harness and visual captures.
-2. YouTube job queue and allowlisted watched local folders.
-3. Full Quest Log API, Obsidian exporter, and replay.
+1. Run the Playwright Chromium smoke checks and inspect desktop/mobile captures.
+2. YouTube job queue and watched local-folder refresh UX (the safe scanner/API foundation exists).
+3. Quest Log replay and richer transition/track journey capture (validation and Obsidian export exist).
 4. Hardened live transition runner, emergency recovery, and corridor UI.
 5. 7D track advisor, collision warnings, actual stem routing, and advanced recipes.
 6. Markdown automation compiler and macro recorder/player.

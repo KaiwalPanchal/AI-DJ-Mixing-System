@@ -18,6 +18,7 @@ ANALYSIS_CACHE_DIR = CACHE_DIR / "analysis"
 PREVIEWS_CACHE_DIR = CACHE_DIR / "previews"
 SAMPLES_CACHE_DIR = CACHE_DIR / "samples"        # user-uploaded sampler one-shots
 RECORDINGS_CACHE_DIR = CACHE_DIR / "recordings"  # MediaRecorder captures of live console mixes
+SET_LOGS_CACHE_DIR = CACHE_DIR / "set_logs"      # validated djset-v1 JSON and Obsidian exports
 
 # Acoustic thresholds referenced by DJ/04 - Core Techniques/EQ & Frequency Management.md
 SUB_BASS_CROSSOVER_HZ = 120
@@ -37,6 +38,6 @@ DEMUCS_MODEL = "htdemucs_ft"
 
 for _dir in (
     STEMS_CACHE_DIR, ANALYSIS_CACHE_DIR, PREVIEWS_CACHE_DIR,
-    SAMPLES_CACHE_DIR, RECORDINGS_CACHE_DIR,
+    SAMPLES_CACHE_DIR, RECORDINGS_CACHE_DIR, SET_LOGS_CACHE_DIR,
 ):
     _dir.mkdir(parents=True, exist_ok=True)

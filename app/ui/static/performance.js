@@ -182,22 +182,22 @@ let recStartedAudioTime = 0;
 let recTimer = null;
 let questEvents = [];
 
-function questEvent(type, data = {}) {
+function questEvent(param, val = "") {
   if (!mediaRecorder || mediaRecorder.state !== "recording") return;
-  questEvents.push({ t: Number((audioCtx.currentTime).toFixed(3)), type, ...data });
+  questEvents.push({ t: Number((audioCtx.currentTime).toFixed(3)), param, val });
 }
 
 // Capture semantic automation events plus real user control changes. This is
 // intentionally append-only so a set can be replayed or audited afterwards.
 if (window.djEvents) {
-  window.djEvents.addEventListener("automation-start", (e) => questEvent("automation-start", e.detail));
-  window.djEvents.addEventListener("automation-finish", (e) => questEvent("automation-finish", e.detail));
-  window.djEvents.addEventListener("transition-pin", (e) => questEvent("transition-pin", e.detail));
+  window.djEvents.addEventListener("automation-start", (e) => questEvent("automation-start", e.detail.recipe || ""));
+  window.djEvents.addEventListener("automation-finish", (e) => questEvent("automation-finish", `${e.detail.recipe || ""}:${e.detail.outcome || ""}`));
+  window.djEvents.addEventListener("transition-pin", (e) => questEvent(`transition-pin:${e.detail.deck || ""}`, e.detail.value));
 }
 document.addEventListener("input", (event) => {
   const el = event.target;
   if (!(el instanceof HTMLInputElement) || !el.dataset.deck && el.id !== "crossfader" && el.id !== "master-fader") return;
-  questEvent("control", { control: el.id || `${el.dataset.deck}:${el.dataset.band || el.className}`, value: Number(el.value) });
+  questEvent(el.id || `${el.dataset.deck}:${el.dataset.band || el.className}`, Number(el.value));
 }, true);
 
 function pickMimeType() {
@@ -234,10 +234,24 @@ function startRecording() {
       recLogDownload.download = `dj-set-${new Date().toISOString().replace(/[:.]/g, "-")}.djset.json`;
       recLogDownload.hidden = false;
     }
+    // Saving locally remains the primary workflow. Archive validation/export is
+    // best-effort so a temporary backend outage never loses the download.
+    fetch("/api/set-logs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(log),
+    }).then((res) => {
+      if (!res.ok) throw new Error(res.statusText);
+      return res.json();
+    }).then(() => {
+      recStatus.textContent = `Saved ${(blob.size / 1024).toFixed(0)} KB + set log`;
+    }).catch(() => {
+      recStatus.textContent = `Saved ${(blob.size / 1024).toFixed(0)} KB (set log downloaded locally)`;
+    });
     recStatus.textContent = `Saved ${(blob.size / 1024).toFixed(0)} KB`;
   };
   mediaRecorder.start(250);
-  questEvent("recording-start", { track_a_id: state.trackA, track_b_id: state.trackB });
+  questEvent("recording-start", `${state.trackA || ""}:${state.trackB || ""}`);
   recStartedAt = Date.now();
   recStartedAudioTime = audioCtx.currentTime;
   recBtn.classList.add("recording");

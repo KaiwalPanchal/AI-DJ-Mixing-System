@@ -21,6 +21,7 @@
   const rowsEl = document.getElementById("browser-rows");
   const searchEl = document.getElementById("browser-search");
   const refreshEl = document.getElementById("browser-refresh");
+  const libraryScanEl = document.getElementById("browser-library-scan");
   if (!rowsEl) return;
 
   const analysisCache = new Map(); // track_id -> analysis | "pending" | "error"
@@ -199,6 +200,23 @@
   }
 
   if (refreshEl) refreshEl.addEventListener("click", refresh);
+  if (libraryScanEl) libraryScanEl.addEventListener("click", async () => {
+    libraryScanEl.disabled = true;
+    const original = libraryScanEl.textContent;
+    libraryScanEl.textContent = "SCANNING…";
+    try {
+      const res = await fetch("/api/library/scan", { method: "POST" });
+      if (!res.ok) throw new Error(res.statusText);
+      const data = await res.json();
+      setStatus(`${data.count || 0} configured library track${data.count === 1 ? "" : "s"} available.`);
+      await refresh();
+    } catch (e) {
+      setStatus(`Could not scan configured library: ${e.message}`);
+    } finally {
+      libraryScanEl.disabled = false;
+      libraryScanEl.textContent = original;
+    }
+  });
   // A freshly uploaded track becomes a browser row straight away.
   document.addEventListener("deck-track-loaded", () => { refresh(); });
 

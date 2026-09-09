@@ -27,11 +27,14 @@ from app.music_brain.config import (
     RECORDINGS_CACHE_DIR,
     ROOT_DIR,
     SAMPLES_CACHE_DIR,
+    SET_LOGS_CACHE_DIR,
 )
 from app.music_brain.knowledge_parser import KnowledgeParser
 from app.music_brain.recipe_matcher import RecipeMatcher
 from app.music_brain.stem_service import separate as separate_stems
 from app.music_brain.transition_renderer import render_full_mix, render_preview
+from app.music_brain.set_log import export_set_log_markdown, validate_set_log
+from app.ui.library_service import scan_library
 
 UPLOAD_DIR = CACHE_DIR / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -73,6 +76,7 @@ SAMPLE_LABELS_FILE = SAMPLES_CACHE_DIR / "_labels.json"
 _samples: Dict[str, Path] = {}
 _sample_labels: Dict[str, str] = {}
 _recordings: Dict[str, Path] = {}
+_set_logs: Dict[str, Path] = {}
 
 
 def _load_blob_registry(directory: Path, registry: Dict[str, Path]) -> None:
@@ -95,6 +99,7 @@ def _save_sample_labels() -> None:
 
 _load_blob_registry(SAMPLES_CACHE_DIR, _samples)
 _load_blob_registry(RECORDINGS_CACHE_DIR, _recordings)
+_load_blob_registry(SET_LOGS_CACHE_DIR, _set_logs)
 _load_sample_labels()
 
 
@@ -154,6 +159,34 @@ async def upload_track(file: UploadFile):
 @app.get("/api/tracks")
 def list_tracks():
     return {"tracks": [{"track_id": tid, "path": str(p)} for tid, p in _tracks.items()]}
+
+
+def _register_library_tracks() -> list[dict[str, object]]:
+    """Refresh configured local-library tracks in the existing ID registry.
+
+    Library paths are discovered only by ``library_service`` from the server's
+    DJ_LIBRARY_DIRS allowlist.  The browser never supplies a filesystem path.
+    """
+
+    tracks = scan_library()
+    for track in tracks:
+        _tracks.setdefault(str(track["track_id"]), Path(str(track["path"])))
+    return tracks
+
+
+@app.get("/api/library")
+def list_library():
+    """List allowlisted local tracks and make them available to deck endpoints."""
+
+    return {"tracks": _register_library_tracks()}
+
+
+@app.post("/api/library/scan")
+def scan_configured_library():
+    """Refresh the configured local music folders without accepting client paths."""
+
+    tracks = _register_library_tracks()
+    return {"tracks": tracks, "count": len(tracks)}
 
 
 @app.get("/api/tracks/{track_id}/analysis")
@@ -321,6 +354,44 @@ def get_recording_audio(recording_id: str):
     if path is None or not path.exists():
         raise HTTPException(status_code=404, detail=f"Unknown recording_id: {recording_id}")
     return FileResponse(path, media_type=_media_type_for(path))
+
+
+@app.post("/api/set-logs")
+def save_set_log(payload: dict):
+    """Validate and locally cache a djset-v1 log plus its Obsidian export."""
+
+    try:
+        validated = validate_set_log(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    raw = json.dumps(validated, ensure_ascii=False, indent=2).encode("utf-8")
+    log_id = hashlib.sha256(raw).hexdigest()[:16]
+    json_path = SET_LOGS_CACHE_DIR / f"{log_id}.djset.json"
+    markdown_path = SET_LOGS_CACHE_DIR / f"{log_id}.md"
+    json_path.write_bytes(raw)
+    markdown_path.write_text(export_set_log_markdown(validated), encoding="utf-8")
+    _set_logs[log_id] = json_path
+    return {
+        "set_log_id": log_id,
+        "json_url": f"/api/set-logs/{log_id}",
+        "markdown_url": f"/api/set-logs/{log_id}/markdown",
+    }
+
+
+@app.get("/api/set-logs/{set_log_id}")
+def get_set_log(set_log_id: str):
+    path = _set_logs.get(set_log_id)
+    if path is None or not path.exists():
+        raise HTTPException(status_code=404, detail=f"Unknown set_log_id: {set_log_id}")
+    return FileResponse(path, media_type="application/json")
+
+
+@app.get("/api/set-logs/{set_log_id}/markdown")
+def get_set_log_markdown(set_log_id: str):
+    path = SET_LOGS_CACHE_DIR / f"{set_log_id}.md"
+    if set_log_id not in _set_logs or not path.exists():
+        raise HTTPException(status_code=404, detail=f"Unknown set_log_id: {set_log_id}")
+    return FileResponse(path, media_type="text/markdown; charset=utf-8")
 
 
 @app.get("/api/audio/tracks/{track_id}")

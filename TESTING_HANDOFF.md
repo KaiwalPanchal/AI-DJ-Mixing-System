@@ -87,14 +87,27 @@ Confirm that `recording-start` appears as the first event in the downloaded even
 
 ## Browser automation requirement
 
-Playwright CLI `1.57.0` is available through `npx`, but no project harness or browser binary has been added. The next agent should:
+Playwright test scaffolding is present in `package.json`, `playwright.config.ts`, and `e2e/home.spec.ts`.
+Node dependencies have been installed with `npm install`, but Chromium installation and test execution were
+intentionally deferred. The next agent should:
 
-1. Add a minimal Playwright configuration and tests that launch the local FastAPI server.
-2. Mock audio decoding/MediaRecorder where fixture audio is impractical.
+1. Run `npx playwright install chromium`, then `npm run test:e2e`.
+2. Expand the smoke test with mocked audio decoding/MediaRecorder where fixture audio is impractical.
 3. Cover waveform seek/pin, candidate selection/arming/cancel UI, recording-log download visibility, and desktop/mobile screenshots.
 4. Capture screenshots at 1440px and 390px widths; inspect that live controls do not overflow.
 
 Do not claim browser validation until those tests run in Chromium and screenshots have been inspected.
+
+## New focused backend checks
+
+These checks already pass and should remain green:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest app/tests/test_library_service.py app/tests/test_set_log.py app/tests/test_set_log_api.py -q
+```
+
+They cover safe `DJ_LIBRARY_DIRS` scanning, symlink escape rejection, `djset-v1` validation, deterministic
+Obsidian export, and `POST /api/set-logs` archive/retrieval behavior.
 
 ## Scope boundaries
 
