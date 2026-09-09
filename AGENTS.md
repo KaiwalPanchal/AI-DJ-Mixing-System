@@ -28,44 +28,43 @@ This repository unites two complementary domains:
 
 ```
 DJAITest/
-├── .obsidian/                  # Standalone native Obsidian vault configuration
-├── DJ/                         # The Interconnected DJ Knowledge Base (78+ Notes)
-│   ├── 00 - Dashboard/         # Navigation hubs, start guide, roadmaps & overview
-│   ├── 01 - Fundamentals/      # Mechanical, acoustic & ear-training rules
-│   ├── 02 - Music Theory/      # Applied theory: phrasing, Camelot harmonic mixing
-│   ├── 03 - Track Anatomy/     # Structural blocks across genres, pop adaptation
-│   ├── 04 - Core Techniques/   # EQ real-estate, loops, beat jumps, hot cues, FX
-│   ├── 05 - Transition Cookbook/# 28 standardized 17-part transition blueprints
-│   ├── 06 - Energy & Crowd/    # Dynamic contrast, tension/release & crowd bio-feedback
-│   ├── 07 - Track Selection/   # 7-dimensional evaluation matrix & real-time decision tree
-│   ├── 08 - Open Format/       # 6 bridge mechanisms across disparate genres & BPMs
-│   ├── 09 - Genre Playbooks/   # 10 dedicated genre playbooks (Pop, House, DnB, etc.)
-│   ├── 10 - Creative DJing/    # Stems, live remixing, Ableton & hybrid setups
-│   ├── 11 - Live Performance/  # Crisis management, trainwreck recovery, stage presence
-│   ├── 12 - Set Construction/  # 8-stage narrative arc; 15m, 30m, 60m, 90m architectures
-│   ├── 13 - DJ Case Studies/   # Fred again.., Skrillex, Martin Garrix & comparison matrix
-│   ├── 14 - Practice Lab/      # 6-tier curriculum & 10 progressive practice missions
-│   ├── 15 - Track Database/    # Standardized track analysis template & populated examples
-│   ├── 16 - Transition Database/# Standardized transition log template & tested experiments
-│   ├── 17 - Set Logs/          # Standardized set post-mortem template & real club logs
-│   ├── 18 - Glossary/          # Alphabetical dictionary of DJ terminology with backlinks
-│   └── 99 - Sources/           # Tier 1–3 research bibliography & verified citations
-├── mixing_engine.py            # Core Python DSP audio stitching & transition renderer
-├── structure_detector.py       # Librosa + AI musical section & candidate transition detector
-├── generate_mixing_plan.py     # GPT-4o transition planning & prompt evaluation engine
-├── bpm_lookup.py               # Spotify / Librosa BPM & metadata cache
-├── waveform_visualizer.py      # Audio visualization generator
-├── YouTube_Audio_Downloader/   # Standalone 320kbps YouTube to MP3 audio downloader (yt-dlp)
-│   ├── downloader.py           # Core downloader script (supports -o songs for pipeline library)
-│   ├── run.bat                 # Interactive Windows launcher
-│   └── downloads/              # Default audio download directory
-├── songs/                      # Local audio library (.mp3 files)
-└── output/                     # Rendered audio mixes (.mp3)
+├── app/                        # Main application suite
+│   ├── music_brain/            # Core AI transition & DSP engine (analyzer, matcher, stems, renderer)
+│   ├── ui/                     # FastAPI backend (server.py) + Web Audio DJ Console (static/)
+│   ├── legacy_pipeline/        # Older batch pipeline (run_pipeline, structure_detector, etc.)
+│   └── tests/                  # Automated test suite (112+ tests)
+├── downloader/                 # High-quality 320kbps YouTube to MP3 audio downloader (downloader.py)
+├── DJ/                         # The Interconnected DJ Knowledge Base & Musical Wiki (78+ Notes)
+├── IDEAS.md                    # Master architectural blueprints (AI Transition Maker, DDJ-FLX4, Set Logs)
+├── PERFORMANCE_AUDIT.md        # Real-time efficiency, zero-lag & 60 FPS performance audit
+├── FEATURES.md                 # Reality check: implemented vs stubbed vs planned features
+├── data/                       # Runtime artifacts: songs/, output/, cache/ (gitignored)
+└── .obsidian/                  # Native Obsidian vault configuration
 ```
 
 ---
 
-## 2. The Obsidian DJ Knowledge Base (`./DJ/`)
+## 2. The Knowledge Base & Docs as the DJ Wiki for Agents
+
+### A. The Core Principle: Ground Every Feature in DJ Theory
+The `./DJ/` knowledge base and project documentation (`IDEAS.md`, `PERFORMANCE_AUDIT.md`, `FEATURES.md`) serve as the **authoritative musical and architectural wiki** for all AI agents.
+* **Never build DJ features in an acoustic vacuum.** 
+* When implementing or refactoring features (such as EQ cuts, crossfader curves, phrase snapping, stem isolation, track recommendations, or emergency panic buttons), agents must understand **DJing as a discipline** by referencing the corresponding notes in `./DJ/`.
+* The code implements the DSP and UI; the knowledge base defines **why** it must behave that way to sound like a world-class DJ rather than a naive linear crossfade.
+
+### B. Token-Efficient Knowledge Base Navigation
+Agents must manage context windows and token usage strictly when querying the knowledge base:
+1. **Never dump entire directories or multiple full notes into context.**
+2. **Step 1 — Index Lookup:** Use the navigation matrix in Section 3 below to pinpoint the single relevant note (e.g. `Bass Swap.md` or `Track Selection Framework.md`).
+3. **Step 2 — Targeted Reading:** Use `view_file` with precise line ranges (e.g. viewing the 17-part recipe's *Musical Principle* and *Step-by-step* sections only), or run `grep_search` for exact technical parameters (such as crossover frequencies or Camelot rules).
+4. **Step 3 — Engineering Alignment:**
+   * Consult `FEATURES.md` first to confirm what is currently built vs. stubbed.
+   * Consult `IDEAS.md` for planned UX interactions and hardware mappings before architecting new features.
+   * Consult `PERFORMANCE_AUDIT.md` before touching real-time audio code or animation loops to avoid introducing main-thread jank, GC pauses, or layout thrashing.
+
+---
+
+## 3. The Obsidian DJ Knowledge Base (`./DJ/`)
 
 ### How to Navigate & Query the Vault
 When a user asks questions about DJing, transition mechanics, song selection, track structure, or performance case studies, agents should consult the corresponding modular notes in `./DJ/`:
