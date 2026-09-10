@@ -93,3 +93,4 @@ Before loading a track onto Deck 2, run your eye down this micro-checklist:
 * [[Harmonic Mixing & Camelot System]]
 * [[Reading the Room & Crowd Psychology]]
 * [[Open-Format DJing Guide]]
+* [[Set Graph Theory & Stochastic Set Routing]]

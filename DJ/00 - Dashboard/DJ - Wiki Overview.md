@@ -29,9 +29,9 @@ graph TD
     Vault --> D07["07 - Track Selection (2 Notes)"]
     Vault --> D08["08 - Open Format (2 Notes)"]
     Vault --> D09["09 - Genre Playbooks (10 Notes)"]
-    Vault --> D10["10 - Creative DJing (1 Note)"]
+    Vault --> D10["10 - Creative DJing (4 Notes)"]
     Vault --> D11["11 - Live Performance (1 Note)"]
-    Vault --> D12["12 - Set Construction (1 Note)"]
+    Vault --> D12["12 - Set Construction (2 Notes)"]
     Vault --> D13["13 - DJ Case Studies (4 Notes)"]
     Vault --> D14["14 - Practice Lab (2 Notes)"]
     Vault --> D15["15 - Track Database (2 Notes)"]
@@ -48,20 +48,20 @@ graph TD
 * **`00 - Dashboard/`**: [[DJ Wiki]] (Command Hub), [[DJ - Start Here]] (Orientation Protocol), [[DJ - Learning Roadmap]] (7-Stage Pedagogy), [[DJ - Wiki Overview]] (This audit).
 * **`01 - Fundamentals/`**: [[What Makes a Great DJ]], [[Rules vs Principles]], [[Listen Like a DJ]], [[Beatmatching & Tempo]], [[DJ Equipment & Software Concepts]].
 * **`02 - Music Theory/`**: [[Music Fundamentals for DJs]], [[Phrasing & Structure]], [[Harmonic Mixing & Camelot System]].
-* **`03 - Track Anatomy/`**: [[Track Anatomy & Structure]] (16 structural blocks across genres, adapting non-DJ pop tracks).
+* **`03 - Track Anatomy/`**: [[Track Anatomy & Structure]] (16 structural blocks across genres, adapting non-DJ pop tracks), [[Short-Form & Viral Track Architecture (The 32-Bar Rule)]] (High-velocity 35–50s arrangements for festival and social media routines).
 * **`04 - Core Techniques/`**: [[EQ & Frequency Management]], [[Loops & Beat Jumps]], [[Hot Cues & Performance Pads]], [[Effects (FX) Mastery]].
-* **`05 - Transition Cookbook/`**: 28 exhaustive transition recipes following the standardized 17-part blueprint:
+* **`05 - Transition Cookbook/`**: 29 exhaustive transition recipes following the standardized 17-part blueprint:
   * *Blends:* [[Basic Blend]], [[Long Blend]], [[EQ Blend]], [[Bass Swap]], [[Filter Transition]].
-  * *Cuts & Drops:* [[Quick Cut]], [[Hard Cut]], [[Drop Swap]], [[Build-to-Drop Transition]], [[Fake Drop]], [[Double Drop]].
+  * *Cuts & Drops:* [[Quick Cut]], [[Hard Cut]], [[Drop Swap]], [[Vocal Punchline Drop Snap]], [[Build-to-Drop Transition]], [[Fake Drop]], [[Double Drop]].
   * *Time & Space:* [[Echo Out]], [[Reverb Transition]], [[Breakdown Transition]], [[Loop Transition]], [[Loop Roll]], [[Beat Jump Transition]], [[Stutter Transition]], [[Backspin (Spinback)]].
   * *Creative & Open-Format:* [[Vocal Transition]], [[Acapella Overlay]], [[Instrumental Overlay]], [[Drum Bridge]], [[Genre Bridge]], [[Tempo Bridge]], [[Stems Transition]], [[3-Deck Layering]], [[Live Mashup]].
 * **`06 - Energy & Crowd/`**: [[Energy Management & Dynamics]] (with Mermaid visual curves for 30m, 60m, House, DnB, and Festival sets), [[Reading the Room & Crowd Psychology]].
 * **`07 - Track Selection/`**: [[Track Selection Framework]] (The 7-Dimensional Matrix), [[DJ - What Do I Play Next]] (Real-time decision tree).
 * **`08 - Open Format/`**: [[Open-Format DJing Guide]] (The 6 bridge mechanisms), [[Genre Bridge Playbook]] (Exact step-by-step blueprints for Pop $\to$ EDM, Pop $\to$ DnB, 128 $\leftrightarrow$ 174 BPM, etc.).
 * **`09 - Genre Playbooks/`**: Dedicated technical playbooks for [[Pop Playbook|Pop]], [[EDM & Progressive House Playbook|EDM]], [[House & Tech House Playbook|House]], [[Drum & Bass (DnB) Playbook|Drum & Bass]], [[Hip-Hop & R&B Playbook|Hip-Hop]], [[Trap & Bass Music Playbook|Trap]], [[Dubstep Playbook|Dubstep]], [[Future Bass & Melodic Bass Playbook|Future Bass]], [[Melodic Electronic Playbook|Melodic Electronic]], and [[Open-Format Playbook|Open-Format]].
-* **`10 - Creative DJing/`**: [[Stems, Live Remixing & Ableton Integration]].
+* **`10 - Creative DJing/`**: [[Stems, Live Remixing & Ableton Integration]], [[Reverse-Engineering Viral DJ Sets & Instagram Reels]] (Deconstructing transition forensics, micro-silence gaps, and short-form sets), [[Autonomous AI DJ Arranger & Intelligent Mashup Engine]] (Feature engineering meets agentic composition and sample-based intelligent arrangement), [[The Agentic DJ Framework]] (The ingestion-to-set agentic pipeline: tools, workflows and implementation phases).
 * **`11 - Live Performance/`**: [[Live Performance & Crisis Management]] (Emergency error protocols, handling dead silence, stage presence).
-* **`12 - Set Construction/`**: [[Set Construction & Architecture]] (The 8-stage narrative arc; 15m, 30m, 60m, 90m blueprints; planned vs. improvised ratios).
+* **`12 - Set Construction/`**: [[Set Construction & Architecture]] (The 8-stage narrative arc; 15m, 30m, 60m, 90m blueprints; planned vs. improvised ratios), [[Set Graph Theory & Stochastic Set Routing]] (The library as a directed multigraph; time-layered pathfinding; temperature, seeds and vibe controls).
 * **`13 - DJ Case Studies/`**: [[Fred again.. Case Study]], [[Skrillex Case Study]], [[Martin Garrix Case Study]], and the [[DJ Comparison Matrix]] (15-artist comparative evaluation).
 * **`14 - Practice Lab/`**: [[Practice Lab & Progressive Curriculum]] (Level 1–6 drills), [[First 10 Practice Missions]] (Mission 01 to Mission 10).
 * **`15 - Track Database/`**: [[DJ - Track Analysis]] (Template), [[Example Track Analyses]].

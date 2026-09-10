@@ -122,3 +122,5 @@ pie title "Master Live DJ Set Allocation"
 * [[Reading the Room & Crowd Psychology]]
 * [[Track Selection Framework]]
 * [[Live Performance & Crisis Management]]
+* [[Set Graph Theory & Stochastic Set Routing]]
+* [[The Agentic DJ Framework]]

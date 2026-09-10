@@ -89,3 +89,4 @@ Match your transition technique to the musical relationship:
 * [[Energy Management & Dynamics]]
 * [[Transition Cookbook]]
 * [[Open-Format DJing Guide]]
+* [[Set Graph Theory & Stochastic Set Routing]]

@@ -42,8 +42,8 @@ graph TD
 | **🎯 Track Selection** | The real-time algorithm for choosing what record to drop next. | [[Track Selection Framework]] • [[DJ - What Do I Play Next]] |
 | **🌐 Open Format** | Making the "impossible" cross-genre transition work. | [[Open-Format DJing Guide]] • [[Genre Bridge Playbook]] |
 | **📚 Genre Playbooks** | Dedicated tactics for Pop, House, EDM, DnB, Hip-Hop, etc. | [[Pop Playbook]] • [[House & Tech House Playbook]] • [[Drum & Bass (DnB) Playbook]] • [[Dubstep Playbook]] |
-| **🎨 Creative DJing** | Stems, live remixing, performance pads, and Ableton rigs. | [[Stems, Live Remixing & Ableton Integration]] |
-| **🏟️ Live Performance** | Stage presence, overcoming trainwrecks, and crowd reading. | [[Live Performance & Crisis Management]] • [[Set Construction & Architecture]] |
+| **🎨 Creative DJing** | Stems, live remixing, performance pads, and Ableton rigs. | [[Stems, Live Remixing & Ableton Integration]] • [[Autonomous AI DJ Arranger & Intelligent Mashup Engine]] • [[The Agentic DJ Framework]] |
+| **🏟️ Live Performance** | Stage presence, overcoming trainwrecks, and crowd reading. | [[Live Performance & Crisis Management]] • [[Set Construction & Architecture]] • [[Set Graph Theory & Stochastic Set Routing]] |
 | **🔍 Artist Case Studies**| Deep breakdowns of modern performance titans. | [[Fred again.. Case Study]] • [[Skrillex Case Study]] • [[Martin Garrix Case Study]] • [[DJ Comparison Matrix]] |
 | **🧪 Practice Lab** | Structured 6-level drills and your first 10 practice missions. | [[Practice Lab & Progressive Curriculum]] • [[First 10 Practice Missions]] |
 | **🗃️ Performance Databases**| Standardized templates and lab reference logs. | [[DJ - Track Analysis]] • [[DJ - Transition]] • [[DJ - Set Log]] • [[DJ Glossary]] |
@@ -61,12 +61,16 @@ graph TD
 
 ### 🎧 Favorite & Core Signature Techniques
 1. **The Beat-1 Drop Swap:** Building tension with a familiar pop vocal, cutting to silence, and slamming into a heavy bass drop. (See [[Drop Swap]]).
-2. **The 128 $\to$ 174 BPM Breakdown Bridge:** Floating an emotional pop vocal across an ambient breakdown before unleashing high-speed Drum & Bass. (See [[Genre Bridge Playbook]]).
-3. **The Real-Time Stems Acapella Lift:** Muting drums live to create spontaneous live bootlegs. (See [[Stems Transition]]).
+2. **The Vocal Punchline Drop Snap:** Isolating iconic catchphrases with an acoustic 180ms micro-silence vacuum before slamming Beat 1 drops at full 0 dBFS impact. (See [[Vocal Punchline Drop Snap]] and [[Short-Form & Viral Track Architecture (The 32-Bar Rule)]]).
+3. **The 128 $\to$ 174 BPM Breakdown Bridge:** Floating an emotional pop vocal across an ambient breakdown before unleashing high-speed Drum & Bass. (See [[Genre Bridge Playbook]]).
+4. **The Real-Time Stems Acapella Lift:** Muting drums live to create spontaneous live bootlegs. (See [[Stems Transition]]).
 
 ### 📝 Recent Transition Experiments & Practice Log
 * `Experiment 01:` Billie Eilish (*"bad guy"*) $\to$ Sub Focus (*"Solar System"*) via [[Breakdown Transition]]. (See [[Example Transition Experiments]]).
 * `Experiment 02:` Martin Garrix (*"Animals"*) $\to$ Skrillex (*"Chicken Soup"*) via [[Drop Swap]].
+* `Experiment 03:` FISHER (*"Losing It"*) $\to$ Katy Perry (*"Last Friday Night"*) via [[Vocal Punchline Drop Snap]] (180ms micro-silence snap).
+* `Experiment 04:` Pritam (*"Ye Tune Kya Kiya"*) $\to$ Rahat Fateh Ali Khan (*"Tum Jo Aaye"*) via [[Vocal Punchline Drop Snap]] (Sufi-Dholak 90 BPM snap).
+* `Viral Decompilation Study:` Reverse-engineering short-form Instagram & TikTok DJ sets. (See [[Reverse-Engineering Viral DJ Sets & Instagram Reels]]).
 * `Set Log Post-Mortem:` Headline set analysis at The Loft. (See [[Example Set Logs]]).
 
 ---

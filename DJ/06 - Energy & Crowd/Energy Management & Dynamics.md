@@ -129,9 +129,12 @@ xychart-beta
 ---
 
 ## Related Notes
+* [[Vocal Punchline Drop Snap]]
+* [[Short-Form & Viral Track Architecture (The 32-Bar Rule)]]
 * [[Reading the Room & Crowd Psychology]]
 * [[Track Selection Framework]]
 * [[Set Construction & Architecture]]
 * [[Fred again.. Case Study]]
 * [[Martin Garrix Case Study]]
 * [[Skrillex Case Study]]
+* [[Set Graph Theory & Stochastic Set Routing]]

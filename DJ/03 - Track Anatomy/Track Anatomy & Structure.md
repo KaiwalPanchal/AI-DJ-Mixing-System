@@ -125,6 +125,8 @@ graph TD
 ---
 
 ## Related Notes
+* [[Short-Form & Viral Track Architecture (The 32-Bar Rule)]]
+* [[Vocal Punchline Drop Snap]]
 * [[Phrasing & Structure]]
 * [[Energy Management & Dynamics]]
 * [[DJ - Track Analysis Template]]

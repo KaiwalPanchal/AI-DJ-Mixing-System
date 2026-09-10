@@ -71,8 +71,10 @@ Building up with Martin Garrix's *"Animals"*, but on the drop, slamming into Skr
 Select 3 tracks with massive drops. Set Hot Cue 4 on the downbeat of each drop. Practice triggering the drop swap on Bar 17, Beat 1 from one track into the next. Record and ensure the transition is gapless.
 
 ### Related techniques
+* [[Vocal Punchline Drop Snap]]
 * [[Build-to-Drop Transition]]
 * [[Fake Drop]]
 * [[Double Drop]]
 * [[Quick Cut]]
+* [[Short-Form & Viral Track Architecture (The 32-Bar Rule)]]
 * [[Skrillex Case Study]]
