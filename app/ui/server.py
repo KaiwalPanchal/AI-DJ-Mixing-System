@@ -234,11 +234,13 @@ def post_preview(req: PreviewRequest):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
+    if candidate.recipe.name == "Echo Out" and track_a.bpm <= 0:
+        raise HTTPException(status_code=400, detail="Echo Out needs a detectable beat. Load a rhythmic track on deck A.")
     output_filename = f"preview_{req.track_a_id}_{req.track_b_id}_{candidate.recipe.slug}_{int(candidate.a_time)}_{int(candidate.b_time)}.mp3"
     output_path = CACHE_DIR / "previews" / output_filename
     result = render_preview(
         track_a_path, track_b_path, candidate,
-        output_path=output_path, preview_seconds=req.preview_seconds,
+        bpm=track_a.bpm, output_path=output_path, preview_seconds=req.preview_seconds,
     )
     return {
         "recipe": candidate.recipe.name,

@@ -1,0 +1,16 @@
+setuptools==80.9.0                         # pkg_resources imported by librosa 0.9.2
+librosa==0.9.2                             # Audio analysis, beat detection, BPM estimation
+numpy==1.26.4                              # Array operations for audio data
+scipy==1.10.1                              # Signal processing for EQ filters
+pydub==0.25.1                              # Audio manipulation and mixing
+audioread==3.0.1                           # Audio file reading (backend for librosa)
+soundfile==0.13.1                          # Audio file I/O
+resampy==0.4.3                             # Audio resampling (librosa dependency)
+numba==0.62.1                              # JIT compiler for librosa performance
+joblib==1.5.2                              # Caching for librosa
+python-dotenv==1.1.1                       # Environment variable management (.env file)
+pyyaml>=6.0                                # Frontmatter parsing in music_brain/knowledge_parser.py
+pytest>=8.0                                # Test suite for music_brain/
+fastapi                                    # Phase 5: web workbench (ui/server.py)
+uvicorn                                    # Phase 5: ASGI server for ui/server.py
+python-multipart                           # Phase 5: file upload parsing for ui/server.py

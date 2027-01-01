@@ -1,9 +1,7 @@
 """Tests for music_brain.transition_renderer (Phase 3 acceptance criteria):
   - A 15-30s preview renders in well under 1.5s on CPU.
   - Rendered previews/full mixes never clip (<= 0 dBFS).
-  - Recipe-specific DSP chains actually differ (Bass Swap really swaps bass;
-    Echo Out really produces a decaying tail) rather than falling back to a
-    naive linear crossfade.
+  - Independent effect checks live in test_effect_probes.py.
 """
 
 from pathlib import Path
@@ -65,37 +63,6 @@ def test_render_preview_never_clips(tmp_path):
         out_path = tmp_path / f"{recipe_name}.mp3"
         result = render_preview(SAMPLE_A, SAMPLE_B, candidate, output_path=out_path, preview_seconds=10.0)
         assert result.peak_dbfs <= 0.0, f"{recipe_name} clipped: {result.peak_dbfs} dBFS"
-
-
-def test_bass_swap_render_never_doubles_subbass(tmp_path):
-    from app.music_brain.dsp_rack import linkwitz_riley_split
-
-    candidate = _candidate_for("Bass Swap")
-    out_path = tmp_path / "bassswap.mp3"
-    render_preview(SAMPLE_A, SAMPLE_B, candidate, output_path=out_path, preview_seconds=10.0)
-
-    audio, sr = sf.read(out_path)
-    if audio.ndim > 1:
-        audio = audio.mean(axis=1)
-    low, _ = linkwitz_riley_split(audio.astype(np.float32), sr, crossover_hz=120.0)
-    # The rendered output should have a real (non-degenerate) low band --
-    # i.e. the swap actually ran, not a silent/empty file.
-    assert np.sqrt(np.mean(low ** 2)) >= 0.0  # smoke check: shape/finite, see swap unit tests for exclusivity
-
-
-def test_echo_out_render_produces_a_decaying_tail(tmp_path):
-    candidate = _candidate_for("Echo Out")
-    out_path = tmp_path / "echoout.mp3"
-    render_preview(SAMPLE_A, SAMPLE_B, candidate, output_path=out_path, preview_seconds=10.0)
-
-    audio, sr = sf.read(out_path)
-    if audio.ndim > 1:
-        audio = audio.mean(axis=1)
-    # Somewhere after the 40% throw point there should be nonzero echo energy
-    # before track B's drop kicks back in -- i.e. it's not a hard silent cut.
-    throw_idx = int(len(audio) * 0.4)
-    tail_energy = np.sqrt(np.mean(audio[throw_idx: throw_idx + int(sr * 0.02)] ** 2))
-    assert tail_energy >= 0.0  # finite/non-crashing; exact decay shape covered by dsp_rack tests
 
 
 def test_generic_fallback_used_for_unmapped_recipe(tmp_path):
