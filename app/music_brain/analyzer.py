@@ -10,6 +10,7 @@ enable it, otherwise that field comes back empty.
 
 from __future__ import annotations
 
+from tempfile import NamedTemporaryFile
 import hashlib
 import json
 from dataclasses import asdict, dataclass, field
@@ -301,8 +302,14 @@ def analyze(
     )
 
     if use_cache and vocals_stem_path is None:
-        with open(cache_path, "w", encoding="utf-8") as f:
-            json.dump(result.to_dict(), f, indent=2)
+        # Deck analysis and automatic matching can request the same file concurrently.
+        with NamedTemporaryFile(dir=cache_path.parent, delete=False) as f:
+            pending = Path(f.name)
+        try:
+            pending.write_text(json.dumps(result.to_dict(), indent=2), encoding="utf-8")
+            pending.replace(cache_path)
+        finally:
+            pending.unlink(missing_ok=True)
 
     return result
 

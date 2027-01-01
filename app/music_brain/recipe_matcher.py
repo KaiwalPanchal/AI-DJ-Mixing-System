@@ -273,6 +273,12 @@ class RecipeMatcher:
         ranked = sorted(best_per_recipe.values(), key=lambda c: c.score, reverse=True)
         return ranked[:top_n]
 
+    def auditions(self, track_a: TrackAnalysis, track_b: TrackAnalysis) -> List[TransitionCandidate]:
+        """One choice per distinct workbench chain. Keep all cookbook plans in match()."""
+        choices = ("Bass Swap", "Echo Out", "Hard Cut")
+        plans = self.match(track_a, track_b, top_n=len(self.knowledge.get_all()))
+        return [plan for plan in plans if plan.recipe.name in choices]
+
     def score_pair(
         self,
         recipe_name: str,

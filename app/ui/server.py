@@ -14,6 +14,7 @@ import mimetypes
 import shutil
 import uuid
 from pathlib import Path
+from typing import Dict, Optional
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -214,8 +215,25 @@ def get_recipes():
 def post_match(req: MatchRequest):
     track_a = analyze_track(_track_path(req.track_a_id))
     track_b = analyze_track(_track_path(req.track_b_id))
-    candidates = _matcher.match(track_a, track_b, top_n=req.top_n)
+    candidates = _matcher.auditions(track_a, track_b)[:req.top_n] if min(track_a.bpm, track_b.bpm) > 0 else []
     return {"candidates": [c.to_dict() for c in candidates]}
+
+
+def _resolve_render(req, track_a, track_b):
+    if track_a.bpm <= 0 or track_b.bpm <= 0:
+        deck = "A" if track_a.bpm <= 0 else "B"
+        raise HTTPException(status_code=400, detail=f"Deck {deck} has no beat. Reload.")
+    recipe = req.recipe
+    if not recipe:
+        choices = _matcher.auditions(track_a, track_b)
+        if not choices:
+            raise HTTPException(status_code=400, detail="No preview recipes available.")
+        recipe = choices[0].recipe.name
+    try:
+        return _matcher.resolve_candidate(track_a, track_b, recipe_name=recipe,
+                                          a_time=req.a_time, b_time=req.b_time)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/preview")
@@ -226,16 +244,7 @@ def post_preview(req: PreviewRequest):
     track_a = analyze_track(track_a_path)
     track_b = analyze_track(track_b_path)
 
-    try:
-        candidate = _matcher.resolve_candidate(
-            track_a, track_b,
-            recipe_name=req.recipe, a_time=req.a_time, b_time=req.b_time,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-    if candidate.recipe.name == "Echo Out" and track_a.bpm <= 0:
-        raise HTTPException(status_code=400, detail="Echo Out needs a detectable beat. Load a rhythmic track on deck A.")
+    candidate = _resolve_render(req, track_a, track_b)
     output_filename = f"preview_{req.track_a_id}_{req.track_b_id}_{candidate.recipe.slug}_{int(candidate.a_time)}_{int(candidate.b_time)}.mp3"
     output_path = CACHE_DIR / "previews" / output_filename
     result = render_preview(
@@ -275,14 +284,7 @@ def post_render(req: RenderRequest):
     track_a = analyze_track(track_a_path)
     track_b = analyze_track(track_b_path)
 
-    try:
-        candidate = _matcher.resolve_candidate(
-            track_a, track_b,
-            recipe_name=req.recipe, a_time=req.a_time, b_time=req.b_time,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
+    candidate = _resolve_render(req, track_a, track_b)
     output_filename = f"render_{req.track_a_id}_{req.track_b_id}_{candidate.recipe.slug}_{int(candidate.a_time)}_{int(candidate.b_time)}.mp3"
     output_path = CACHE_DIR / "renders" / output_filename
     result = render_full_mix(
