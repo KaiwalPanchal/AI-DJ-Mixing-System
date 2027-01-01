@@ -17,7 +17,7 @@ Both arms use the same selected cues, 12 s mono windows at 22,050 Hz, limiter an
 | Pickup | Echo Out | 11/20 | 11/480 | .276/.222 | .716/.549 |
 | Speech | Bass Swap | 35/14 | 35/14 | .264/.211 | .944/.589 |
 
-Measured locally. 0/8 render failures and 0 PCM rail hits across 2,116,800 samples. Limiting can hide overload. Peak and local step size do not establish distortion or quality. Padded pre-roll now centers the incoming cue. Previously B's source grid was 125–140 ms off beat at the midpoint, now 14–20 ms. This improvement applies equally to both arms. The pickup still got full phrase credit despite a one-beat phrase mistake. Override the cue or avoid a long blend there. Speech carried a 0.13 overlap penalty, yet Bass Swap won. It leaves both voices in the high band. Audition a cut or move the entry before relying on it.
+Measured locally. 0/8 render failures and 0 PCM rail hits across 2,116,800 samples. Limiting can hide overload. Peak and local step size do not establish distortion or quality. Padded pre-roll now centers the incoming cue. Previously B's source grid was 125–140 ms off beat at the midpoint, now 14–20 ms. This improvement applies equally to both arms. The pickup still got full phrase credit despite a one-beat phrase mistake. Avoid a long blend there. Manual cues snap back to the same faulty grid. Echo Out and Hard Cut tied for first on tempo and pickup. Stable alphabetical cookbook order picked Echo Out in both, so the ranking did not distinguish these effects. Speech carried a 0.13 overlap penalty, yet Bass Swap won. It leaves both voices in the high band. Audition a cut or move the entry before relying on it.
 
 ## Blind walkthrough
 

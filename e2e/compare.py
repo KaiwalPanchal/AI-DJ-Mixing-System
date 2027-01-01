@@ -64,11 +64,13 @@ def distance_ms(t, first, period):
 def compare(folder, case):
     folder.mkdir()
     paths, tracks, clocks = pair(folder, case)
-    candidate = RecipeMatcher().auditions(*tracks)[0]
+    ranked = RecipeMatcher().auditions(*tracks)
+    candidate = ranked[0]
     cues = [candidate.a_time, candidate.b_time]
     # Compare the old clamped midpoint with the current centered source grid
     # at the actual midpoint too, independent of the estimated beat tracker.
     report = dict(case=case, choice=candidate.to_dict(),
+                  tied_top=[r.recipe.name for r in ranked if r.score == candidate.score],
                   bpm=[t.bpm for t in tracks],
                   cue_ms=[distance_ms(t, o, p) for t, (o, p) in zip(cues, clocks)],
                   phrase_ms=[distance_ms(t, o, 32*p) for t, (o, p) in zip(cues, clocks)],
