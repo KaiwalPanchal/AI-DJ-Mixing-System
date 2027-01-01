@@ -222,7 +222,7 @@ def post_match(req: MatchRequest):
 def _resolve_render(req, track_a, track_b):
     if track_a.bpm <= 0 or track_b.bpm <= 0:
         deck = "A" if track_a.bpm <= 0 else "B"
-        raise HTTPException(status_code=400, detail=f"No detectable beat on deck {deck}. Load a rhythmic track and try again.")
+        raise HTTPException(status_code=400, detail=f"Deck {deck} has no beat. Reload.")
     recipe = req.recipe
     if not recipe:
         choices = _matcher.auditions(track_a, track_b)

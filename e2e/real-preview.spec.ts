@@ -32,14 +32,22 @@ test('real analysis, recovery and two audible previews', async ({ page }) => {
   const manual = page.locator('#manual-preview-btn');
   await effect.selectOption('Echo Out');
   await manual.click();
-  await expect(page.locator('#status')).toContainText('detectable beat');
+  await expect(page.locator('#status')).toHaveText('Error: Deck A has no beat. Reload.');
+  await expect(page.locator('#master-bpm')).toHaveText('--.--');
   await page.locator('#status').scrollIntoViewIfNeeded();
   await page.waitForTimeout(1500); // Leave the recovery message visible in the recording.
+  await page.screenshot({ path: 'test-results/recovery.png' });
+  await effect.selectOption('');
   const recovered = match();
   await load('a', 'out');
   const { candidates } = await (await recovered).json();
   console.log('ranked', candidates);
   expect(candidates.map(c => c.recipe).sort()).toEqual(['Bass Swap', 'Echo Out', 'Hard Cut']);
+  expect(candidates[0].recipe).toBe('Bass Swap');
+  expect(candidates[0].score).toBeGreaterThan(candidates[1].score);
+  expect(candidates[1].score).toBeGreaterThanOrEqual(candidates[2].score);
+  await expect(page.locator('#master-bpm')).not.toHaveText('--.--');
+  await page.screenshot({ path: 'test-results/recovered.png' });
   const cards = page.locator('#candidates .candidate-card');
   await expect(cards).toHaveCount(3);
   await expect(cards.first()).toContainText(candidates[0].explanation);
@@ -63,12 +71,13 @@ test('real analysis, recovery and two audible previews', async ({ page }) => {
     });
     expect(samples.length).toBeGreaterThan(3000);
     expect(Math.max(...samples.map(Math.abs))).toBeGreaterThan(.01);
-    return samples;
+    return { samples, cues: [data.a_time, data.b_time] };
   }
-  const first = await audition(cards.first(), candidates[0].recipe);
-  const other = candidates[0].recipe === 'Echo Out' ? 'Bass Swap' : 'Echo Out';
+  const { samples: first, cues } = await audition(cards.first(), candidates[0].recipe);
+  const other = 'Echo Out';
   await effect.selectOption(other);
-  const second = await audition(manual, other);
+  const { samples: second, cues: changed } = await audition(manual, other);
+  expect(changed).toEqual(cues);
   expect(first.length).toBe(second.length);
   const rms = Math.sqrt(first.reduce((sum, v, i) => sum + (v-second[i])**2, 0) / first.length);
   console.log('sampled RMS difference', rms);

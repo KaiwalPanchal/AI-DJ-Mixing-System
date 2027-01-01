@@ -131,19 +131,25 @@ class Deck {
     this.reverseBuffer = null; // rebuilt lazily for the new track
     if (this.reversed) this._setReversed(false);
 
+    this.tempoKnown = false;
+    this.analysis = null;
+    this.bpm = 128; // Internal timing fallback only.
+    this._lastBpm = null;
     const trackId = this.id === "a" ? state.trackA : state.trackB;
     if (trackId) {
       try {
         const res = await fetch(`/api/tracks/${trackId}/analysis`);
         if (res.ok) {
           const analysis = await res.json();
+          if (trackId !== (this.id === "a" ? state.trackA : state.trackB)) return;
           this.analysis = analysis;
+          this.tempoKnown = analysis.bpm > 0;
           if (analysis.bpm > 0) this.bpm = analysis.bpm;
         }
       } catch (e) { /* keep default bpm */ }
     }
     const bpmEl = document.getElementById(`bpm-${this.id}`);
-    if (bpmEl) bpmEl.textContent = this.bpm.toFixed(1);
+    if (bpmEl) bpmEl.textContent = this.tempoKnown ? this.bpm.toFixed(1) : "--";
 
     const keyEl = document.getElementById(`key-${this.id}`);
     if (keyEl) {
@@ -768,6 +774,10 @@ document.querySelectorAll(".deck-btn").forEach((btn) => {
     } else if (action === "sync") {
       const otherId = deckId === "a" ? "b" : "a";
       const other = decks[otherId];
+      if (!deck.tempoKnown || !other.tempoKnown) {
+        setStatus("Tap both tempos before sync");
+        return;
+      }
       const otherEffectiveBpm = other.bpm * (1 + other._pitchPercent / 100);
       const targetPitchPercent = Math.max(-8, Math.min(8, (otherEffectiveBpm / deck.bpm - 1) * 100));
       deck.setPitchPercent(targetPitchPercent);
@@ -862,6 +872,7 @@ document.querySelectorAll(".tap-btn").forEach((btn) => {
     const avg = spans.reduce((a, b) => a + b, 0) / spans.length;
     const bpm = 60000 / avg;
     if (!isFinite(bpm) || bpm < 40 || bpm > 220) return;
+    decks[deckId].tempoKnown = true;
     decks[deckId].bpm = bpm;
     const bpmEl = document.getElementById(`bpm-${deckId}`);
     if (bpmEl) {
@@ -1064,7 +1075,7 @@ function effectiveBpm(deck) {
 // Deliberately labelled TEMPO MATCH, not phase/beat alignment -- this console
 // has no beat-phase alignment, so it does not claim one.
 function paintTempoMatch() {
-  const loaded = decks.a.buffer && decks.b.buffer;
+  const loaded = decks.a.tempoKnown && decks.b.tempoKnown;
   const delta = loaded ? effectiveBpm(decks.a) - effectiveBpm(decks.b) : null;
   if (tempoDeltaEl) tempoDeltaEl.textContent = delta === null ? "--" : `${delta > 0 ? "+" : ""}${delta.toFixed(2)} BPM`;
   const mid = Math.floor(phaseSegs.length / 2);
@@ -1110,7 +1121,7 @@ function animateFrame() {
       }
       paintOverview(deck);
     }
-    const bpm = deck.buffer ? effectiveBpm(deck).toFixed(1) : "";
+    const bpm = deck.tempoKnown ? effectiveBpm(deck).toFixed(1) : "--";
     if (deck.bpmEl && bpm && deck._lastBpm !== bpm) {
       deck._lastBpm = bpm;
       deck.bpmEl.textContent = bpm;
@@ -1129,13 +1140,13 @@ function animateFrame() {
     });
   }
 
-  if (masterBpmEl) masterBpmEl.textContent = decks.a.buffer ? effectiveBpm(decks.a).toFixed(2) : "--.--";
-  if (masterBpmBEl) masterBpmBEl.textContent = decks.b.buffer ? effectiveBpm(decks.b).toFixed(2) : "--.--";
+  if (masterBpmEl) masterBpmEl.textContent = decks.a.tempoKnown ? effectiveBpm(decks.a).toFixed(2) : "--.--";
+  if (masterBpmBEl) masterBpmBEl.textContent = decks.b.tempoKnown ? effectiveBpm(decks.b).toFixed(2) : "--.--";
   paintTempoMatch();
   if (footDecks) {
     footDecks.textContent =
-      `DECK A: ${decks.a.buffer ? effectiveBpm(decks.a).toFixed(1) + " BPM (" + (decks.a._pitchPercent >= 0 ? "+" : "") + decks.a._pitchPercent.toFixed(2) + "%)" : "--"}` +
-      ` · DECK B: ${decks.b.buffer ? effectiveBpm(decks.b).toFixed(1) + " BPM (" + (decks.b._pitchPercent >= 0 ? "+" : "") + decks.b._pitchPercent.toFixed(2) + "%)" : "--"}`;
+      `DECK A: ${decks.a.tempoKnown ? effectiveBpm(decks.a).toFixed(1) + " BPM (" + (decks.a._pitchPercent >= 0 ? "+" : "") + decks.a._pitchPercent.toFixed(2) + "%)" : "--"}` +
+      ` · DECK B: ${decks.b.tempoKnown ? effectiveBpm(decks.b).toFixed(1) + " BPM (" + (decks.b._pitchPercent >= 0 ? "+" : "") + decks.b._pitchPercent.toFixed(2) + "%)" : "--"}`;
   }
 
   requestAnimationFrame(animateFrame);

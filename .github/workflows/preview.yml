@@ -17,18 +17,22 @@ jobs:
       - run: python -m pip install -r requirements-workbench.txt
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: python -m pytest -qrs app/tests/test_effect_probes.py app/tests/test_dsp_rack.py app/tests/test_recipe_matcher.py
+      - run: python -m pytest -qrs --junitxml=tests.xml app/tests/test_effect_probes.py app/tests/test_dsp_rack.py app/tests/test_recipe_matcher.py
+      - run: |
+          python -c "import xml.etree.ElementTree as ET; root=ET.parse('tests.xml'); assert not root.findall('.//skipped')"
       - run: python e2e/signals.py
       - run: npx playwright test -c playwright.real.config.ts --reporter=list,json
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: report.json
       - run: |
           python -c "import json; s=json.load(open('report.json'))['stats']; assert s['expected']==1 and not s['skipped'], s"
+          test -n "$(find test-results -name '*.webm' -size +0c -print -quit)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: workbench-walkthrough
           path: |
             test-results/**/*.webm
+            test-results/*.png
             report.json
           if-no-files-found: error
