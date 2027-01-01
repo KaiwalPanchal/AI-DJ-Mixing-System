@@ -53,6 +53,16 @@ def _load_window(path: Path, start: float, duration: float, sr: int) -> np.ndarr
     return y.astype(np.float32)
 
 
+def preview_window(path: Path, cue: float, duration: float, sr: int) -> np.ndarray:
+    """Keep the selected cue at the midpoint even when the file lacks pre-roll."""
+    start = cue - duration / 2
+    audio = _load_window(path, max(0, start), duration, sr)
+    missing = min(len(audio), round(max(0, -start) * sr))
+    if missing:
+        return np.pad(audio[:len(audio) - missing], (missing, 0))
+    return audio
+
+
 def _linear_crossfade(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     n = min(len(a), len(b))
     ramp = np.linspace(0.0, 1.0, n, dtype=np.float32)
@@ -134,9 +144,8 @@ def render_preview(
     """
     start_time = time.perf_counter()
 
-    half = preview_seconds / 2.0
-    a_window = _load_window(Path(track_a_path), candidate.a_time - half, preview_seconds, sr)
-    b_window = _load_window(Path(track_b_path), max(candidate.b_time - half, 0.0), preview_seconds, sr)
+    a_window = preview_window(Path(track_a_path), candidate.a_time, preview_seconds, sr)
+    b_window = preview_window(Path(track_b_path), candidate.b_time, preview_seconds, sr)
 
     renderer = _resolve_renderer(candidate.recipe.name)
     mixed = renderer(a_window, b_window, sr, bpm)
