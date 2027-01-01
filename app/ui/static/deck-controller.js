@@ -131,6 +131,7 @@ class Deck {
     this.reverseBuffer = null; // rebuilt lazily for the new track
     if (this.reversed) this._setReversed(false);
 
+    this._lastClock = "";
     this.tempoKnown = false;
     this.analysis = null;
     this.bpm = 128; // Internal timing fallback only.

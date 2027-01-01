@@ -47,6 +47,7 @@ test('real analysis, recovery and two audible previews', async ({ page }) => {
   expect(candidates[0].score).toBeGreaterThan(candidates[1].score);
   expect(candidates[1].score).toBeGreaterThanOrEqual(candidates[2].score);
   await expect(page.locator('#master-bpm')).not.toHaveText('--.--');
+  await expect(page.locator('#time-a')).toContainText('0:48');
   await page.screenshot({ path: 'test-results/recovered.png' });
   const cards = page.locator('#candidates .candidate-card');
   await expect(cards).toHaveCount(3);
