@@ -66,11 +66,9 @@ def _render_bass_swap(track_a: np.ndarray, track_b: np.ndarray, sr: int, bpm: fl
 
 def _render_echo_out(track_a: np.ndarray, track_b: np.ndarray, sr: int, bpm: float) -> np.ndarray:
     throw_sample = int(len(track_a) * 0.4)
-    echoed_a = tempo_synced_delay(track_a, sr, bpm=bpm, subdivision="1/2", mix=0.7, feedback=0.55)
-    # Fade A's channel fader to zero right after the throw point (post-fader
-    # echo tail keeps ringing per Echo Out.md's "Post-Fader FX" mechanic).
-    fade_len = min(int(sr * 0.05), len(echoed_a) - throw_sample)
-    faded_a = echoed_a.copy()
+    # Close the send before delay so earlier taps survive the fader.
+    fade_len = min(int(sr * 0.05), len(track_a) - throw_sample)
+    faded_a = track_a.copy()
     if fade_len > 0:
         fade_curve = np.linspace(1.0, 0.0, fade_len, dtype=np.float32)
         faded_a[throw_sample:throw_sample + fade_len] *= fade_curve
@@ -79,7 +77,7 @@ def _render_echo_out(track_a: np.ndarray, track_b: np.ndarray, sr: int, bpm: flo
     b_out = np.zeros_like(track_b)
     drop_sample = throw_sample + fade_len
     b_out[drop_sample:] = track_b[drop_sample:]
-    return faded_a + b_out
+    return tempo_synced_delay(faded_a, sr, bpm=bpm, subdivision="1/2", mix=0.7, feedback=0.55) + b_out
 
 
 def _render_cut(track_a: np.ndarray, track_b: np.ndarray, sr: int, bpm: float) -> np.ndarray:

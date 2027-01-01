@@ -87,7 +87,7 @@ def preview(
 
     result = render_preview(
         track_a_path, track_b_path, candidate,
-        output_path=out, preview_seconds=preview_seconds,
+        bpm=track_a.bpm, output_path=out, preview_seconds=preview_seconds,
     )
     payload = {
         "recipe": candidate.recipe.name,
