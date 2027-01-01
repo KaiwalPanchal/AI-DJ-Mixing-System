@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 /** Minimal browser smoke-test harness for the local FastAPI workbench. */
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: 'real-preview.spec.ts', // Separate server, generated signals and recording config.
   timeout: 30_000,
   expect: { timeout: 5_000 },
   fullyParallel: true,

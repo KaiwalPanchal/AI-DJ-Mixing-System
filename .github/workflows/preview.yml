@@ -1,0 +1,34 @@
+name: Real preview
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  audition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements-workbench.txt
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: python -m pytest -qrs app/tests/test_effect_probes.py app/tests/test_dsp_rack.py app/tests/test_recipe_matcher.py
+      - run: python e2e/signals.py
+      - run: npx playwright test -c playwright.real.config.ts --reporter=list,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: report.json
+      - run: |
+          python -c "import json; s=json.load(open('report.json'))['stats']; assert s['expected']==1 and not s['skipped'], s"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workbench-walkthrough
+          path: |
+            test-results/**/*.webm
+            report.json
+          if-no-files-found: error

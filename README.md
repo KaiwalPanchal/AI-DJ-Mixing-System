@@ -1,5 +1,7 @@
 # AI DJ Mixing System
 
+[Run the real two-deck preview and inspect the browser recording](WORKBENCH.md) · [Check bass and echo output](EFFECTS.md)
+
 ## Overview
 
 The **AI DJ Mixing System** is a professional, AI-powered DJ mixing pipeline that creates seamless, radio-quality mixes from your local music library. Using advanced audio analysis, machine learning, and OpenAI's GPT models, it automatically selects tracks, analyzes their musical characteristics, detects optimal transition points, and creates professional DJ transitions with perfect beat-grid alignment, gradual tempo sync, and intelligent energy flow management.
